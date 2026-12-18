@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/addcnos/youdu/v3/internal/crypto"
+	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
 const testAppID = "test-app"
@@ -83,7 +84,7 @@ func testTokenConcurrency(t *testing.T) {
 		assert.Equal(t, http.MethodPost, r.Method)
 		assert.Equal(t, "/proxy/cgi/gettoken", r.URL.Path)
 		assert.True(t, r.URL.RawQuery == "")
-		var body NormalRequest
+		var body protocol.Request
 		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		assert.Equal(t, 123, body.Buin)
 		assert.Equal(t, testAppID, body.AppID)
@@ -286,7 +287,7 @@ func testTokenWrite(t *testing.T) {
 		value := r.URL.Query().Get("accessToken")
 		assert.True(t, value == fmt.Sprintf("sample+&/ %d", n))
 		if n == 1 {
-			_ = json.NewEncoder(w).Encode(Response{ErrCode: 100001, ErrMsg: value})
+			_ = json.NewEncoder(w).Encode(testEnvelope{Code: 100001, Message: value})
 			return
 		}
 		_, _ = io.WriteString(w, okStatus)
@@ -431,14 +432,15 @@ func testTokenLateResponse(t *testing.T) {
 	c := tokenClient(t, server.URL)
 	// Construct two requests before the first invalidation. Deliver the second
 	// failure after a new access token has already been installed.
-	late, err := c.newRequest(t.Context(), http.MethodGet, "/cgi/dept/delete", withRequestAccessToken())
+	op := operation{method: http.MethodGet, path: "/cgi/dept/delete", accessToken: true}
+	late, err := c.buildRequest(t.Context(), op, url.Values{"id": {"12"}})
 	require.NoError(t, err)
-	_, err = c.DeleteDept(t.Context(), 12)
+	err = c.Departments.Delete(t.Context(), 12)
 	requireTokenCode(t, err, 100001)
 	current, err := c.GetToken(t.Context())
 	require.NoError(t, err)
 	require.EqualValues(t, 2, fetches.Load())
-	err = c.sendRequest(late, &Response{})
+	err = c.send(late, op, nil)
 	requireTokenCode(t, err, 100001)
 	got, err := c.GetToken(t.Context())
 	require.NoError(t, err)
@@ -460,7 +462,7 @@ func testTokenStandard(t *testing.T) {
 		assert.Equal(t, "one-shot", r.UserAgent())
 		n := requests.Add(1)
 		assert.True(t, r.URL.Query().Get("accessToken") == fmt.Sprintf("sample+&/ %d", n))
-		var body NormalRequest
+		var body protocol.Request
 		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		plain, err := codec.Decrypt(body.Encrypt)
 		assert.NoError(t, err)
@@ -518,10 +520,9 @@ func testTokenStatus(t *testing.T) {
 				token:      func(context.Context, TokenKey) (string, error) { return "test", nil },
 				invalidate: func(TokenKey, string) { invalidated = true },
 			}))
-			status, err := c.DeleteDept(t.Context(), 1)
+			err := c.Departments.Delete(t.Context(), 1)
 			require.Error(t, err)
 			if tc.code != 0 {
-				assert.Equal(t, tc.code, status.ErrCode)
 				requireTokenCode(t, err, tc.code)
 			}
 			assert.Equal(t, tc.code != 0, invalidated)
@@ -553,7 +554,7 @@ func testTokenRedirect(t *testing.T) {
 			mux.HandleFunc("GET /final", func(w http.ResponseWriter, r *http.Request) {
 				assert.True(t, r.URL.Query().Get("accessToken") == tc.value)
 				message := original + " " + tc.value + " " + url.QueryEscape(tc.value)
-				_ = json.NewEncoder(w).Encode(Response{ErrCode: 100001, ErrMsg: message})
+				_ = json.NewEncoder(w).Encode(testEnvelope{Code: 100001, Message: message})
 			})
 			server := httptest.NewServer(mux)
 			defer server.Close()
@@ -563,10 +564,12 @@ func testTokenRedirect(t *testing.T) {
 				invalidate: func(_ TokenKey, token string) { assert.True(t, token == original); invalidations++ },
 			}
 			c := tokenClient(t, server.URL, WithHTTPClient(server.Client()), WithTokenProvider(provider))
-			status, err := c.DeleteDept(t.Context(), 1)
+			err := c.Departments.Delete(t.Context(), 1)
 			requireTokenCode(t, err, 100001)
 			assert.Equal(t, tc.invalidate, invalidations > 0)
-			for _, s := range []string{err.Error(), status.ErrMsg} {
+			var apiErr *Error
+			require.ErrorAs(t, err, &apiErr)
+			for _, s := range []string{err.Error(), apiErr.Message} {
 				for _, v := range []string{original, alternate, url.QueryEscape(alternate)} {
 					assert.False(t, strings.Contains(s, v), "redirect exposed a token")
 				}
@@ -601,7 +604,7 @@ func testTokenRecheck(t *testing.T) {
 	var c *Client
 	// Refresh on a separate operation before letting the failed query retry.
 	c = tokenClient(t, server.URL, WithRetryPolicy(func(string, int, int, error) bool {
-		_, err := c.DeleteDept(t.Context(), 1)
+		err := c.Departments.Delete(t.Context(), 1)
 		requireTokenCode(t, err, 100001)
 		_, err = c.GetToken(t.Context())
 		require.NoError(t, err)

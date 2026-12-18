@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/addcnos/youdu/v3/internal/crypto"
+	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
 type recordingTransport struct {
@@ -48,7 +50,7 @@ func TestClientOptions(t *testing.T) {
 		require.NoError(t, err)
 		assert.Same(t, client.config.httpClient, other.config.httpClient)
 
-		req, err := client.newRequest(t.Context(), http.MethodGet, "/cgi/identify")
+		req, err := client.buildRequest(t.Context(), operation{method: http.MethodGet, path: "/cgi/identify"}, url.Values{})
 		require.NoError(t, err)
 		assert.Equal(t, "go-youdu/3", req.UserAgent())
 		assert.Equal(t, "/cgi/identify", req.URL.Path)
@@ -99,7 +101,7 @@ func TestClientOptions(t *testing.T) {
 	t.Run("mixed proxy path escaping", func(t *testing.T) {
 		client, err := NewClient(baseURL+"/代理/a%2Fb/%252F/", buin, appID, key)
 		require.NoError(t, err)
-		req, err := client.newRequest(t.Context(), http.MethodGet, "/cgi/identify")
+		req, err := client.buildRequest(t.Context(), operation{method: http.MethodGet, path: "/cgi/identify"}, url.Values{})
 		require.NoError(t, err)
 		assert.Equal(t, "/%E4%BB%A3%E7%90%86/a%2Fb/%252F/cgi/identify", req.URL.EscapedPath())
 	})
@@ -161,14 +163,13 @@ func TestClientOptions(t *testing.T) {
 			t.Parallel()
 			client, err := NewClient("http://[::1]:7080/"+app, buin, app, key, WithUserAgent(app))
 			require.NoError(t, err)
-			req, err := client.newRequest(t.Context(), http.MethodPost, "/cgi/msg/send",
-				withRequestBody(app), withRequestEncrypt())
+			req, err := client.buildRequest(t.Context(), operation{method: http.MethodPost, path: "/cgi/msg/send"}, app)
 			require.NoError(t, err)
 			defer func() { assert.NoError(t, req.Body.Close()) }()
 			assert.Equal(t, "/"+app+"/cgi/msg/send", req.URL.Path)
 			assert.Equal(t, app, req.UserAgent())
 
-			var body NormalRequest
+			var body protocol.Request
 			require.NoError(t, json.NewDecoder(req.Body).Decode(&body))
 			assert.Equal(t, buin, body.Buin)
 			assert.Equal(t, app, body.AppID)

@@ -20,6 +20,12 @@ import (
 
 const retryToken = "sample+&/ token"
 
+type testEnvelope struct {
+	Code    int    `json:"errcode"`
+	Message string `json:"errmsg,omitempty"`
+	Encrypt string `json:"encrypt,omitempty"`
+}
+
 func retryClient(t *testing.T, baseURL string, opts ...Option) *Client {
 	t.Helper()
 	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
@@ -251,7 +257,7 @@ func testRetryOperations(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		assert.NoError(t, json.NewEncoder(w).Encode(Response{Encrypt: ciphertext}))
+		assert.NoError(t, json.NewEncoder(w).Encode(testEnvelope{Encrypt: ciphertext}))
 	})
 	mux.HandleFunc("GET /proxy/cgi/dept/delete", func(w http.ResponseWriter, _ *http.Request) {
 		if deletes.Add(1) == 1 {
@@ -259,7 +265,7 @@ func testRetryOperations(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		assert.NoError(t, json.NewEncoder(w).Encode(Response{}))
+		assert.NoError(t, json.NewEncoder(w).Encode(testEnvelope{}))
 	})
 	mux.HandleFunc("POST /proxy/cgi/msg/send", func(w http.ResponseWriter, r *http.Request) {
 		n, err := io.Copy(io.Discard, r.Body)
@@ -268,7 +274,7 @@ func testRetryOperations(t *testing.T) {
 		if sends.Add(1) == 1 {
 			panic(http.ErrAbortHandler) // Delivery succeeded but the response was lost.
 		}
-		assert.NoError(t, json.NewEncoder(w).Encode(Response{}))
+		assert.NoError(t, json.NewEncoder(w).Encode(testEnvelope{}))
 	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
@@ -277,8 +283,10 @@ func testRetryOperations(t *testing.T) {
 	user, err := c.Users.Get(t.Context(), "alice")
 	require.NoError(t, err)
 	assert.Equal(t, "alice", user.UserID)
-	_, err = c.DeleteDept(t.Context(), 12)
-	assert.ErrorIs(t, err, ErrUnexpectedResponseCode)
+	err = c.Departments.Delete(t.Context(), 12)
+	var apiErr *Error
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusServiceUnavailable, apiErr.HTTPStatus)
 	err = c.Messages.Send(t.Context(), ToUser("alice"), Text("hello"))
 	assert.Error(t, err)
 	assert.EqualValues(t, 2, queries.Load())
