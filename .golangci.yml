@@ -5,37 +5,67 @@ linters:
 
   enable:
     - bodyclose
+    - copyloopvar
     - dogsled
     - durationcheck
     - errcheck
-    - copyloopvar
-    - govet
     - goconst
-    - mnd
+    - gocritic
     - gocyclo
+    - gomoddirectives
+    - govet
     - ineffassign
     - lll
+    - misspell
+    - mnd
+    - modernize
+    - nolintlint
     - prealloc
     - revive
     - staticcheck
-    - unused
-    - whitespace
-    - wastedassign
     - unconvert
-    - misspell
+    - unparam
+    - unused
+    - wastedassign
+    - whitespace
+
   settings:
+    gomoddirectives:
+      go-version-pattern: '^1\.26\.0$'
+      toolchain-forbidden: true
+    nolintlint:
+      require-specific: true
     revive:
       rules:
+        - name: context-as-argument
+          arguments:
+            - allowTypesBefore: '*testing.T,*testing.B,*testing.F'
+        - name: duplicated-imports
+        - name: early-return
+        - name: error-naming
+        - name: errorf
         - name: package-comments
           disabled: true
+        - name: time-equal
+        - name: unnecessary-stmt
+        - name: use-any
+        - name: useless-break
+        - name: var-declaration
+        - name: var-naming
+        - name: waitgroup-by-value
+    staticcheck:
+      checks:
+        - all
+        - '-QF1012'
+        - '-ST1000'
+        - '-ST1020'
+        - '-ST1021'
+        - '-ST1022'
 
 formatters:
   enable:
-    - gofmt
     - gofumpt
     - goimports
   settings:
-    gofmt:
-      rewrite-rules:
-        - pattern: 'interface{}'
-          replacement: 'any'
+    gofumpt:
+      module-path: github.com/addcnos/youdu/v3

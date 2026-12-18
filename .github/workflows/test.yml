@@ -1,0 +1,45 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - 3.x
+    tags:
+      - v3.*
+  pull_request:
+    branches:
+      - 3.x
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  test:
+    name: Go ${{ matrix.go }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - go: '1.26.0'
+            target: test
+          - go: '1.26.x'
+            target: test
+          - go: '1.27.x'
+            target: test-coverage
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: true
+      - run: go version
+      - name: Check module files
+        run: make check-mod
+      - name: Run tests with race detection
+        run: make ${{ matrix.target }}

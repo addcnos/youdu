@@ -18,6 +18,7 @@ var (
 	_ InterfaceMessageRequest = MessageSysMessageRequest{}
 )
 
+//nolint:modernize // Keep zero-valued message fields in the legacy JSON payload.
 type MessageRequest struct {
 	// General
 	ToUser  string  `json:"toUser"`
@@ -79,6 +80,7 @@ type ExLinkMessageRequest struct {
 	ExLink  []MessageExLink `json:"exlink"`
 }
 
+//nolint:modernize // Keep toAll in the payload even when its fields are zero.
 type MessageSysMessageRequest struct {
 	ToUser  string                  `json:"toUser,omitempty"`
 	ToDept  string                  `json:"toDept,omitempty"`

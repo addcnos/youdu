@@ -255,7 +255,7 @@ func (c *Client) sendRequest(req *http.Request, resp any, opts ...responseOption
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close() // nolint:errcheck
+	defer res.Body.Close() //nolint:errcheck // Preserve the response status or decoding error.
 
 	if res.StatusCode != http.StatusOK {
 		return ErrUnexpectedResponseCode
