@@ -9,6 +9,9 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -21,36 +24,34 @@ const (
 
 func TestCodec(t *testing.T) {
 	c, err := New(testKey, testApp)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NotNil(t, c)
 
 	t.Run("known ciphertext", func(t *testing.T) {
 		got, err := c.Decrypt(knownCiphertext)
-		if err != nil || string(got) != "你好" {
-			t.Fatalf("Decrypt() = %q, %v", got, err)
-		}
+		require.NoError(t, err)
+		assert.True(t, bytes.Equal(got, []byte("你好")), "known plaintext mismatch")
 	})
 
 	t.Run("uninitialized codec", func(t *testing.T) {
 		for _, codec := range []*Codec{nil, {}} {
-			if got, err := codec.Encrypt(nil); err == nil || got != "" {
-				t.Fatal("expected empty ciphertext and an error")
-			}
-			if got, err := codec.Decrypt(knownCiphertext); err == nil || got != nil {
-				t.Fatal("expected nil plaintext and an error")
-			}
+			ciphertext, err := codec.Encrypt(nil)
+			assert.Error(t, err)
+			assert.Empty(t, ciphertext)
+
+			plain, err := codec.Decrypt(knownCiphertext)
+			assert.Error(t, err)
+			assert.True(t, plain == nil, "unexpected plaintext")
 		}
 	})
 
 	t.Run("wrong key", func(t *testing.T) {
 		other, err := NewWithKey(make([]byte, 32), testApp)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, err := other.Decrypt(knownCiphertext); err == nil || got != nil {
-			t.Fatal("accepted ciphertext encrypted under a different key")
-		}
+		require.NoError(t, err)
+		require.NotNil(t, other)
+		got, err := other.Decrypt(knownCiphertext)
+		assert.Error(t, err)
+		assert.True(t, got == nil, "returned plaintext for the wrong key")
 	})
 
 	t.Run("invalid configuration", testInvalidConfiguration)
@@ -63,11 +64,9 @@ func testMessageSize(t *testing.T) {
 	// On 32-bit platforms the last encodable 32-byte block ends at
 	// 1,610,612,704. A full block of plaintext needs another padding block.
 	const lastBodySize = 1_610_612_704 - 20 - len(testApp) - 1
-	if got := maxMessageSize(len(testApp), math.MaxInt32); got != lastBodySize {
-		t.Fatalf("32-bit message limit = %d, want %d", got, lastBodySize)
-	}
-	if got := maxMessageSize(len(testApp), math.MaxInt); math.MaxInt > math.MaxInt32 && got != math.MaxInt32 {
-		t.Fatalf("64-bit message limit = %d, want %d", got, math.MaxInt32)
+	assert.Equal(t, lastBodySize, maxMessageSize(len(testApp), math.MaxInt32))
+	if math.MaxInt > math.MaxInt32 {
+		assert.Equal(t, math.MaxInt32, maxMessageSize(len(testApp), math.MaxInt))
 	}
 }
 
@@ -83,11 +82,11 @@ func testInvalidConfiguration(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			codec, err := New(tc.key, tc.app)
-			if err == nil || codec != nil {
-				t.Fatal("expected a nil codec and an error")
-			}
-			if tc.key != "" && strings.Contains(err.Error(), tc.key) {
-				t.Fatal("error exposes the key")
+			require.Error(t, err)
+			// Boolean checks keep key material out of assertion failure messages.
+			assert.True(t, codec == nil, "expected no codec for invalid configuration")
+			if tc.key != "" {
+				assert.False(t, strings.Contains(err.Error(), tc.key), "error exposes the key")
 			}
 		})
 	}
@@ -112,12 +111,11 @@ func testInvalidCiphertext(t *testing.T, c *Codec) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := c.Decrypt(tc.ciphertext)
-			if err == nil || got != nil {
-				t.Fatal("expected nil plaintext and an error")
-			}
-			if strings.Contains(err.Error(), testKey) ||
-				(tc.ciphertext != "" && strings.Contains(err.Error(), tc.ciphertext)) {
-				t.Fatal("error exposes the key or ciphertext")
+			require.Error(t, err)
+			assert.True(t, got == nil, "unexpected plaintext")
+			assert.False(t, strings.Contains(err.Error(), testKey), "error exposes the key")
+			if tc.ciphertext != "" {
+				assert.False(t, strings.Contains(err.Error(), tc.ciphertext), "error exposes the ciphertext")
 			}
 		})
 	}
@@ -137,21 +135,19 @@ func testRoundTrip(t *testing.T, c *Codec) {
 			t.Parallel()
 			want := bytes.Clone(tc.data)
 			first, err := c.Encrypt(tc.data)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			second, err := c.Encrypt(tc.data)
-			if err != nil || first == second {
-				t.Fatal("expected distinct ciphertexts for repeated encryption")
-			}
+			require.NoError(t, err)
+			assert.NotEqual(t, first, second, "repeated encryption produced identical ciphertexts")
+
 			frame, err := base64.StdEncoding.DecodeString(first)
-			if err != nil || len(frame) != ((20+len(want)+len(testApp))/32+1)*32 {
-				t.Fatal("incorrect frame length or padding")
-			}
+			require.NoError(t, err)
+			assert.Len(t, frame, ((20+len(want)+len(testApp))/32+1)*32)
+
 			got, err := c.Decrypt(first)
-			if err != nil || !bytes.Equal(got, want) || !bytes.Equal(tc.data, want) {
-				t.Fatal("round trip failed or input changed")
-			}
+			require.NoError(t, err)
+			assert.True(t, bytes.Equal(got, want), "round trip failed")
+			assert.True(t, bytes.Equal(tc.data, want), "encryption changed the input")
 		})
 	}
 }
@@ -167,13 +163,9 @@ func message(size uint32, bodyAndApp string, padding byte) []byte {
 func seal(t *testing.T, frame []byte) string {
 	t.Helper()
 	key, err := base64.StdEncoding.DecodeString(testKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	block, err := aes.NewCipher(key)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	cipher.NewCBCEncrypter(block, key[:aes.BlockSize]).CryptBlocks(frame, frame)
 	return base64.StdEncoding.EncodeToString(frame)
 }

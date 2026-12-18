@@ -5,6 +5,9 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestEncryptor(t *testing.T) {
@@ -15,31 +18,27 @@ func TestEncryptor(t *testing.T) {
 	receiver := NewEncryptorWithConfig(config)
 	body := []byte("你好\x00")
 	encrypted, err := sender.Encrypt(body)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	t.Run("raw data", func(t *testing.T) {
 		got, err := receiver.Decrypt(encrypted)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.AppID != appID || int(got.Length) != len(body) || !bytes.Equal(got.Data, body) {
-			t.Fatal("incorrect application, length or payload")
-		}
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		assert.Equal(t, appID, got.AppID)
+		assert.Equal(t, len(body), int(got.Length))
+		assert.True(t, bytes.Equal(body, got.Data), "payload mismatch")
 	})
 
 	t.Run("other application", func(t *testing.T) {
 		got, err := NewEncryptor(key, "app-fake").Decrypt(encrypted)
-		if err == nil || got != nil {
-			t.Fatal("accepted a message for another application")
-		}
+		assert.Error(t, err)
+		assert.True(t, got == nil, "returned data for another application")
 	})
 
 	t.Run("empty ciphertext", func(t *testing.T) {
-		if got, err := receiver.Decrypt(""); err == nil || got != nil {
-			t.Fatal("accepted empty ciphertext")
-		}
+		got, err := receiver.Decrypt("")
+		assert.Error(t, err)
+		assert.True(t, got == nil, "returned data for empty ciphertext")
 	})
 
 	t.Run("invalid configuration", func(t *testing.T) {
@@ -50,12 +49,15 @@ func TestEncryptor(t *testing.T) {
 			NewEncryptor(nil, appID),
 			new(Encryptor),
 		} {
-			if got, err := e.Encrypt(body); got != "" || err == nil || strings.Contains(err.Error(), invalidKey) {
-				t.Fatal("expected empty ciphertext and a redacted error")
-			}
-			if got, err := e.Decrypt(encrypted); got != nil || err == nil || strings.Contains(err.Error(), invalidKey) {
-				t.Fatal("expected nil data and a redacted error")
-			}
+			ciphertext, err := e.Encrypt(body)
+			require.Error(t, err)
+			assert.Empty(t, ciphertext)
+			assert.False(t, strings.Contains(err.Error(), invalidKey), "encryption error exposes the key")
+
+			got, err := e.Decrypt(encrypted)
+			require.Error(t, err)
+			assert.True(t, got == nil, "returned data for invalid configuration")
+			assert.False(t, strings.Contains(err.Error(), invalidKey), "decryption error exposes the key")
 		}
 	})
 }
