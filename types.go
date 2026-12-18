@@ -53,6 +53,7 @@ type MessageSysMessageToAll struct {
 	OnliyOnline bool `json:"onliyOnline"`
 }
 
+//nolint:modernize // Keep both text and link objects in the legacy JSON payload.
 type MessageSysMessageSysMsgMsg struct {
 	Text MessageText `json:"text,omitempty"`
 	Link MessageLink `json:"link,omitempty"`

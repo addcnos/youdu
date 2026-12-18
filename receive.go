@@ -15,6 +15,7 @@ type ReceiveRequest struct {
 	Encrypt string `json:"encrypt"`
 }
 
+//nolint:modernize // Preserve empty text, image and file objects when re-encoding callbacks.
 type ReceiveMessage struct {
 	FromUser   string       `json:"fromUser"`
 	CreateTime int          `json:"createTime"`

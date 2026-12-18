@@ -84,6 +84,7 @@ var (
 	_ InterfaceSessionMessageRequest = VideoSessionMessageRequest{}
 )
 
+//nolint:modernize // Keep zero-valued message fields in the legacy JSON payload.
 type SessionMessageResponse struct {
 	SessionID string       `json:"sessionId,omitempty"`
 	Receiver  string       `json:"receiver,omitempty"`

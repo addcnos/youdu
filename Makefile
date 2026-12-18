@@ -1,38 +1,29 @@
-.PHONY: init
-init:
-	go install mvdan.cc/gofumpt@latest
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+GO ?= go
+GOLANGCI_LINT ?= $(GO) tool -modfile=internal/tools/go.mod golangci-lint
 
-.PHONY: lint
-lint:
-	golangci-lint run
-	@echo "✅ Linting completed"
+.PHONY: lint lint-fix check-mod go-mod-tidy test test-coverage check-clean-work
 
-.PHONY: fix
-fix:
-	golangci-lint run --fix
-	@echo "✅ Lint fixing completed"
+lint lint-fix: go-mod-tidy
+	$(GOLANGCI_LINT) config verify
+	$(GOLANGCI_LINT) run $(LINT_FLAGS) $(ARGS)
 
-.PHONY: test
-test:
-	go test ./...
-	@echo "✅ Testing completed"
+lint-fix: LINT_FLAGS := --fix
 
-.PHONY: fmt
-fmt:
-	gofmt -w -e "vendor" .
-	@echo "✅ Formatting completed"
+check-mod:
+	$(GO) mod tidy -diff
 
-.PHONY: fumpt
-fumpt:
-	gofumpt -w -e "vendor" .
-	@echo "✅ Formatting completed"
+go-mod-tidy:
+	$(GO) mod tidy
+	$(GO) -C internal/tools mod tidy
 
-.PHONY: nilaway-install
-nilaway-install:
-	go install go.uber.org/nilaway/cmd/nilaway@latest
+test test-coverage:
+	$(GO) test -race $(TEST_FLAGS) ./...
 
-.PHONY: nilaway
-nilaway:
-	nilaway ./...
-	@echo "✅ Nilaway completed"
+test-coverage: TEST_FLAGS := -covermode=atomic -coverprofile=coverage.out
+
+check-clean-work:
+	@status="$$(git status --porcelain --untracked-files=normal)" || exit $$?; \
+	if test -n "$$status"; then \
+		printf '%s\n' 'Working tree contains changes.' "$$status"; \
+		exit 1; \
+	fi
