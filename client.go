@@ -1,52 +1,30 @@
 package youdu
 
-import "net/http"
+import "github.com/addcnos/youdu/v3/internal/crypto"
 
-type Config struct {
-	Addr   string
-	Buin   int
-	AppID  string
-	AesKey string
-}
-
+// Client sends requests for one Youdu application.
 type Client struct {
-	config *Config
+	config config
+	codec  *crypto.Codec
 	token  *token
-
-	encryptor  *Encryptor
-	httpClient *http.Client
 }
 
-func WithEncryptor(encryptor *Encryptor) func(c *Client) {
-	return func(c *Client) {
-		c.encryptor = encryptor
+// NewClient validates the application settings without contacting the server.
+// baseURL is an HTTP or HTTPS URL with an optional reverse proxy path.
+// buin is the positive enterprise ID. appID and the Base64-encoded AES key
+// must belong to the same application.
+//
+// Clients share a default HTTP client created by [NewRetryableHTTPClient].
+// Use [WithHTTPClient] to supply your own. Options are applied in order and
+// the first error stops construction.
+func NewClient(baseURL string, buin int, appID, aesKey string, opts ...Option) (*Client, error) {
+	cfg, err := newConfig(baseURL, buin, appID, opts)
+	if err != nil {
+		return nil, err
 	}
-}
-
-func WithHTTPClient(client *http.Client) func(c *Client) {
-	return func(c *Client) {
-		c.httpClient = client
+	codec, err := crypto.New(aesKey, cfg.appID)
+	if err != nil {
+		return nil, err
 	}
-}
-
-type ClientOption func(c *Client)
-
-func NewClient(config *Config, opts ...ClientOption) *Client {
-	c := &Client{
-		config: config,
-	}
-
-	for _, opt := range opts {
-		opt(c)
-	}
-
-	if c.httpClient == nil {
-		c.httpClient = defaultHTTPClient
-	}
-
-	if c.encryptor == nil {
-		c.encryptor = NewEncryptorWithConfig(config)
-	}
-
-	return c
+	return &Client{config: cfg, codec: codec}, nil
 }
