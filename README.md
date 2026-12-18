@@ -112,6 +112,29 @@ Text and images work with both messaging services. For conversations, use
 `youdu.Video(mediaID)` to send other uploaded media.
 See the [session message examples](docs/session_message/sendSessionMessage.md).
 
+### Upload and download media
+
+Choose `youdu.ImageUpload`, `youdu.FileUpload`, `youdu.VoiceUpload` or
+`youdu.VideoUpload` and pass a name and an `io.Reader`.
+
+```go
+uploaded, err := client.Media.Upload(ctx, youdu.FileUpload("report.pdf", src))
+if err != nil {
+    return err
+}
+return client.Messages.Send(ctx, youdu.ToUser("10001"), youdu.File(uploaded.ID))
+```
+
+By default, uploads read to EOF. If you know the remaining byte count, use
+`youdu.FileUpload("report.pdf", src).WithSize(size)` to have the SDK verify it.
+The caller retains ownership of the reader.
+
+Use `client.Media.Search(ctx, mediaID)` to get a file's name and size, or
+`client.Media.Download(ctx, mediaID, dst)` to write the verified contents
+to an `io.Writer` and return the same metadata. The caller closes the writer.
+The default plaintext limit is 32 MiB per file. See the
+[media guide](docs/media/README.md) for limits and migration examples.
+
 ### Application access tokens
 
 Reuse one client per application. Authenticated methods fetch a token on

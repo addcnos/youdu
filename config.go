@@ -9,6 +9,7 @@ import (
 )
 
 type config struct {
+	fileLimit     int64
 	baseURL       string
 	buin          int
 	appID         string
@@ -30,7 +31,9 @@ func newConfig(baseURL string, buin int, appID string, opts []Option) (config, e
 		return config{}, errors.New("youdu: missing app ID")
 	}
 
+	const defaultFileLimit = 32 << 20
 	cfg := config{
+		fileLimit:  defaultFileLimit,
 		baseURL:    baseURL,
 		buin:       buin,
 		appID:      appID,

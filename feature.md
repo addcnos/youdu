@@ -99,9 +99,9 @@
 
 ## 素材管理
 
-- [x] 上传素材文件 `media.go@UploadMedia`
-- [x] 下载素材文件 `media.go@GetMedia`
-- [x] 查询素材文件信息 `media.go@SearchMedia`
+- [x] [上传素材文件](docs/media/README.md#上传素材文件) `client.Media.Upload(ctx, youdu.ImageUpload("a.png", src))`
+- [x] [下载素材文件](docs/media/README.md#下载素材文件) `client.Media.Download(ctx, mediaID, dst)`
+- [x] [查询素材文件信息](docs/media/README.md#查询素材文件信息) `client.Media.Search(ctx, mediaID)`
 
 ## 应用消息回调
 

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+
+	"github.com/addcnos/youdu/v3/internal/crypto"
 )
 
 // Option configures a [Client] created by [NewClient].
@@ -20,6 +22,19 @@ type SharedOption interface {
 type optionFunc func(*config) error
 
 func (f optionFunc) apply(cfg *config) error { return f(cfg) }
+
+// WithFileLimit limits each plaintext file to n bytes. The default is 32 MiB
+// to bound SDK buffering. It does not describe the server's upload limit.
+// n must be positive and fit in a Youdu encrypted message.
+func WithFileLimit(n int64) Option {
+	return optionFunc(func(cfg *config) error {
+		if n <= 0 || n > crypto.MaxMessageSize(cfg.appID) {
+			return errors.New("youdu: invalid file limit")
+		}
+		cfg.fileLimit = n
+		return nil
+	})
+}
 
 // WithHTTPClient uses client as supplied. Its transport and redirect settings
 // own all retries, even if [WithRetryPolicy] is also supplied.

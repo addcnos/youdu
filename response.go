@@ -1,9 +1,7 @@
 package youdu
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 )
 
@@ -15,7 +13,6 @@ type Response struct {
 
 type responseOptions struct {
 	needDecrypt bool
-	bodyDecrypt bool
 }
 
 type responseOption func(*responseOptions)
@@ -35,16 +32,7 @@ func withResponseDecrypt() responseOption {
 	}
 }
 
-func withResponseBodyDecrypt() responseOption {
-	return func(args *responseOptions) {
-		args.bodyDecrypt = true
-	}
-}
-
 func (c *Client) decodeResponse(res *http.Response, out any, opt *responseOptions) error {
-	if opt.bodyDecrypt {
-		return c.decodeResponseWithBodyDecrypt(res, out)
-	}
 	if opt.needDecrypt {
 		return c.decodeStandard(res, out)
 	}
@@ -61,40 +49,4 @@ func (c *Client) decodeResponse(res *http.Response, out any, opt *responseOption
 		}
 	}
 	return err
-}
-
-func (c *Client) decodeResponseWithBodyDecrypt(res *http.Response, resp any) error {
-	encryptHeader := res.Header.Get("Encrypt")
-	if encryptHeader == "" {
-		// File downloads can fail with a standard JSON error instead of a file.
-		if _, err := decodeEnvelope(res); err != nil {
-			return err
-		}
-		return newProtocolError("missing 'Encrypt' header")
-	}
-
-	headerData, err := c.codec.Decrypt(encryptHeader)
-	if err != nil {
-		return newProtocolError("header decrypt failed")
-	}
-
-	if err := json.Unmarshal(headerData, resp); err != nil {
-		return newProtocolError("headerData unmarshal failed")
-	}
-
-	bodyBytes, err := io.ReadAll(res.Body)
-	if err != nil {
-		return err
-	}
-
-	data, err := c.codec.Decrypt(string(bodyBytes))
-	if err != nil {
-		return err
-	}
-
-	if r, ok := resp.(*GetMediaResponse); ok {
-		r.File = bytes.NewReader(data)
-	}
-
-	return nil
 }

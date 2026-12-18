@@ -468,7 +468,7 @@ func testTokenStandard(t *testing.T) {
 			return
 		}
 		assert.True(t, previous.Load() == body.Encrypt)
-		_, _ = io.WriteString(w, encryptedResult(t, `{"name":"example"}`))
+		_, _ = io.WriteString(w, encryptedResult(t, `{"name":"example","size":0}`))
 	})
 	mux.HandleFunc("GET /proxy/cgi/user/get", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "a & b", r.URL.Query().Get("userId"))
@@ -478,12 +478,11 @@ func testTokenStandard(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	c := tokenClient(t, server.URL)
-	op := operation{method: http.MethodPost, path: "/cgi/media/search", accessToken: true, replayable: true}
-	var out SearchMediaResponse
 	opts := 0
-	err = c.do(t.Context(), op, SearchMediaRequest{MediaID: "example"}, &out,
+	out, err := c.Media.Search(t.Context(), "example",
 		WithUserAgent("one-shot"), RequestOptionFunc(func(*http.Request) error { opts++; return nil }))
 	require.NoError(t, err)
+	require.NotNil(t, out)
 	assert.Equal(t, "example", out.Name)
 	assert.Equal(t, 1, opts)
 	assert.EqualValues(t, 2, requests.Load())

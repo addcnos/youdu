@@ -97,6 +97,19 @@ func (c *Client) encodeStandard(req *http.Request, in any) error {
 	return setJSONBody(req, data)
 }
 
+func (c *Client) encodeUpload(req *http.Request, in any) error {
+	upload, ok := in.(UploadMediaRequest)
+	if !ok {
+		return errors.New("youdu: expected media upload")
+	}
+	file := upload.File
+	data, err := protocol.ReadFile(req.Context(), file.Reader, file.Size, c.config.fileLimit)
+	if err != nil {
+		return err
+	}
+	return protocol.EncodeUpload(req, c.codec, c.config.buin, c.config.appID, string(upload.Type), file.Name, data)
+}
+
 func (c *Client) encodeNotice(req *http.Request, in any) error {
 	data, err := protocol.EncodeNotice(c.codec, c.config.appID, in)
 	if err != nil {
@@ -115,14 +128,61 @@ func setJSONBody(req *http.Request, data []byte) error {
 }
 
 func decodeEnvelope(resp *http.Response) (protocol.Response, error) {
-	result, err := protocol.Decode(resp.Body)
+	return readEnvelope(resp.Body, resp.StatusCode)
+}
+
+func readEnvelope(body io.Reader, status int) (protocol.Response, error) {
+	result, err := protocol.Decode(body)
 	if err != nil {
 		return protocol.Response{}, err
 	}
 	if *result.Code != 0 {
-		return result, &Error{Code: *result.Code, Message: result.Message, HTTPStatus: resp.StatusCode}
+		return result, &Error{Code: *result.Code, Message: result.Message, HTTPStatus: status}
 	}
 	return result, nil
+}
+
+type download struct {
+	ctx  context.Context
+	dst  io.Writer
+	info protocol.FileInfo
+}
+
+func (d *download) Write(data []byte) (int, error) {
+	if err := d.ctx.Err(); err != nil {
+		return 0, err
+	}
+	if len(data) == 0 {
+		return 0, nil
+	}
+	return d.dst.Write(data)
+}
+
+func (c *Client) decodeDownload(resp *http.Response, out any) error {
+	// Even a successful file can be labelled application/json. Youdu
+	// supplies encrypted metadata only for a successful download.
+	if resp.Header.Get("Encrypt") == "" {
+		const maxErrorSize = 1 << 20
+		// Keep cancellation and interrupted reads distinct from malformed JSON.
+		data, err := io.ReadAll(io.LimitReader(resp.Body, maxErrorSize+1))
+		if err != nil {
+			return err
+		}
+		if len(data) > maxErrorSize {
+			return errors.New("youdu: download error response too large")
+		}
+		if _, err := readEnvelope(bytes.NewReader(data), resp.StatusCode); err != nil {
+			return err
+		}
+		return errors.New("youdu: missing download metadata")
+	}
+	file, ok := out.(*download)
+	if !ok {
+		return errors.New("youdu: expected file destination")
+	}
+	info, err := protocol.DecodeFile(resp.Header, resp.Body, file, c.config.fileLimit, c.codec)
+	file.info = info
+	return err
 }
 
 func (c *Client) decodeStandard(resp *http.Response, out any) error {
