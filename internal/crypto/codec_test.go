@@ -46,7 +46,7 @@ func TestCodec(t *testing.T) {
 	})
 
 	t.Run("wrong key", func(t *testing.T) {
-		other, err := NewWithKey(make([]byte, 32), testApp)
+		other, err := New(base64.StdEncoding.EncodeToString(make([]byte, 32)), testApp)
 		require.NoError(t, err)
 		require.NotNil(t, other)
 		got, err := other.Decrypt(knownCiphertext)

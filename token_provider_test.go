@@ -103,7 +103,7 @@ func testTokenConcurrency(t *testing.T) {
 		for range callers {
 			wg.Go(func() {
 				<-start
-				value, err := c.GetToken(context.Background())
+				value, err := c.accessToken(context.Background())
 				assert.NoError(t, err)
 				results <- value
 			})
@@ -118,7 +118,7 @@ func testTokenConcurrency(t *testing.T) {
 		assert.Equal(t, round, fetches.Load())
 		assert.Equal(t, 1, len(unique))
 		time.Sleep(time.Second)
-		value, err := c.GetToken(t.Context())
+		value, err := c.accessToken(t.Context())
 		require.NoError(t, err)
 		assert.True(t, unique[value])
 		assert.Equal(t, round, fetches.Load())
@@ -141,7 +141,7 @@ func testTokenCancellation(t *testing.T) {
 	call := func(ctx context.Context) <-chan error {
 		done := make(chan error, 1)
 		go func() {
-			_, err := c.GetToken(ctx)
+			_, err := c.accessToken(ctx)
 			done <- err
 		}()
 		synctest.Wait()
@@ -159,7 +159,7 @@ func testTokenCancellation(t *testing.T) {
 	close(release)
 	require.NoError(t, <-last)
 	assert.EqualValues(t, 1, fetches.Load())
-	_, err := c.GetToken(first)
+	_, err := c.accessToken(first)
 	assert.ErrorIs(t, err, context.Canceled)
 }
 
@@ -177,7 +177,7 @@ func testTokenAbandoned(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, err := c.GetToken(ctx)
+		_, err := c.accessToken(ctx)
 		done <- err
 	}()
 	synctest.Wait()
@@ -189,7 +189,7 @@ func testTokenAbandoned(t *testing.T) {
 	default:
 		t.Fatal("unused refresh still running")
 	}
-	_, err := c.GetToken(t.Context())
+	_, err := c.accessToken(t.Context())
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, fetches.Load())
 }
@@ -216,7 +216,7 @@ func testTokenRecovery(t *testing.T) {
 				}
 				return issuedToken(t, n)
 			})
-			value, err := c.GetToken(t.Context())
+			value, err := c.accessToken(t.Context())
 			require.Error(t, err)
 			assert.True(t, value == "")
 			if tc.name == "provider failure" {
@@ -224,7 +224,7 @@ func testTokenRecovery(t *testing.T) {
 				require.ErrorAs(t, err, &apiErr)
 				assert.Equal(t, 100002, apiErr.Code)
 			}
-			_, err = c.GetToken(t.Context())
+			_, err = c.accessToken(t.Context())
 			require.NoError(t, err)
 			assert.EqualValues(t, 2, fetches.Load())
 		})
@@ -258,7 +258,7 @@ func testCustomToken(t *testing.T) {
 		c, err := NewClient(key.BaseURL+"/", key.Buin, key.AppID, tokenTestKey, WithTokenProvider(p))
 		require.NoError(t, err)
 		for range 2 {
-			value, err := c.GetToken(t.Context())
+			value, err := c.accessToken(t.Context())
 			require.NoError(t, err)
 			assert.True(t, value == "provided")
 		}
@@ -437,12 +437,12 @@ func testTokenLateResponse(t *testing.T) {
 	require.NoError(t, err)
 	err = c.Departments.Delete(t.Context(), 12)
 	requireTokenCode(t, err, 100001)
-	current, err := c.GetToken(t.Context())
+	current, err := c.accessToken(t.Context())
 	require.NoError(t, err)
 	require.EqualValues(t, 2, fetches.Load())
 	err = c.send(late, op, nil)
 	requireTokenCode(t, err, 100001)
-	got, err := c.GetToken(t.Context())
+	got, err := c.accessToken(t.Context())
 	require.NoError(t, err)
 	assert.True(t, current == got)
 	assert.EqualValues(t, 2, fetches.Load())
@@ -606,7 +606,7 @@ func testTokenRecheck(t *testing.T) {
 	c = tokenClient(t, server.URL, WithRetryPolicy(func(string, int, int, error) bool {
 		err := c.Departments.Delete(t.Context(), 1)
 		requireTokenCode(t, err, 100001)
-		_, err = c.GetToken(t.Context())
+		_, err = c.accessToken(t.Context())
 		require.NoError(t, err)
 		return true
 	}))

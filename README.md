@@ -34,8 +34,10 @@ if err != nil {
 }
 ```
 
-The application ID and AES key configure encryption directly. The v2
-`WithEncryptor` option has been removed.
+Pass the application ID and Base64 key directly to `NewClient`. It handles
+request encryption and response decryption internally. The v2 `Config`,
+`NewEncryptor`, `NewEncryptorWithConfig` and `WithEncryptor` are gone.
+For incoming events, use [`callback.New`](docs/callback/README.md).
 
 ### Look up users
 
@@ -212,10 +214,13 @@ Reuse one client per application. Authenticated methods fetch a token on
 first use and share a refresh across concurrent callers. The client renews
 the token 10% before its `expireIn` lifetime ends, up to ten minutes early.
 Cancelling a call stops its wait. The refresh continues while others need it.
-Use `client.GetToken(ctx)` only when you need the token outside the SDK.
+Remove explicit `client.GetToken(ctx)` calls when migrating from v2.
+The SDK selects the token for each authenticated request.
 
-To share tokens between clients, implement [`youdu.TokenProvider`](token.go)
-and pass it to the constructor. This replaces both fetching and caching.
+To share tokens across clients or with code outside the SDK, implement
+[`youdu.TokenProvider`](token.go) and pass it to the constructor. This
+replaces both fetching and caching. External code can call `provider.Token`
+with the same application key. The built-in cache is private.
 
 ```go
 shared, err := youdu.NewClient(baseURL, buin, appID, aesKey,
@@ -224,7 +229,7 @@ shared, err := youdu.NewClient(baseURL, buin, appID, aesKey,
 if err != nil {
     return err
 }
-if _, err := shared.GetToken(ctx); err != nil {
+if _, err := shared.Users.Get(ctx, "10001"); err != nil {
     return err
 }
 ```

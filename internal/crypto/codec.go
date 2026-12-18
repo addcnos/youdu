@@ -36,15 +36,7 @@ func New(aesKey, appID string) (*Codec, error) {
 		return nil, errInvalidKey
 	}
 	key, err := base64.StdEncoding.Strict().DecodeString(aesKey)
-	if err != nil {
-		return nil, errInvalidKey
-	}
-	return NewWithKey(key, appID)
-}
-
-// NewWithKey accepts an already decoded key for the legacy Encryptor.
-func NewWithKey(key []byte, appID string) (*Codec, error) {
-	if len(key) != keySize {
+	if err != nil || len(key) != keySize {
 		return nil, errInvalidKey
 	}
 	if appID == "" {
@@ -62,7 +54,7 @@ func maxMessageSize(appIDLen, maxInt int) int {
 	// and reserve at least one padding byte, even at a block boundary.
 	limit := base64.StdEncoding.DecodedLen(maxInt)
 	maxFrame := limit - limit%paddingSize
-	// The legacy RawData.Length field is signed.
+	// Keep the length within the same signed 32-bit limit as Decrypt.
 	return min(math.MaxInt32, maxFrame-headerSize-appIDLen-1)
 }
 

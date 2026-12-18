@@ -46,7 +46,7 @@ type appMessageRequest struct {
 	ToDept  string          `json:"toDept,omitempty"`
 	ToEmail string          `json:"toEmail,omitempty"`
 	ToAll   *systemAudience `json:"toAll,omitempty"`
-	MsgType MsgType         `json:"msgType"`
+	MsgType msgType         `json:"msgType"`
 	textOrLink
 	Image         *ImageContent    `json:"image,omitempty"`
 	File          *FileContent     `json:"file,omitempty"`
@@ -139,16 +139,16 @@ func validMessageField(s string) bool {
 	return strings.TrimSpace(s) != "" && utf8.ValidString(s)
 }
 
-func (p *textOrLink) setPart(part SystemPart) (MsgType, error) {
+func (p *textOrLink) setPart(part SystemPart) (msgType, error) {
 	switch c := part.(type) {
 	case TextContent:
-		return MsgTypeText, p.setText(&c)
+		return msgTypeText, p.setText(&c)
 	case *TextContent:
-		return MsgTypeText, p.setText(c)
+		return msgTypeText, p.setText(c)
 	case LinkContent:
-		return MsgTypeLink, p.setLink(&c)
+		return msgTypeLink, p.setLink(&c)
 	case *LinkContent:
-		return MsgTypeLink, p.setLink(c)
+		return msgTypeLink, p.setLink(c)
 	default:
 		return "", errors.New("youdu: expected text or link")
 	}
@@ -166,7 +166,7 @@ func (r *appMessageRequest) setImage(c *ImageContent) error {
 	if c == nil || !validMessageField(c.MediaID) {
 		return errors.New("youdu: invalid image media ID")
 	}
-	r.MsgType, r.Image = MsgTypeImage, c
+	r.MsgType, r.Image = msgTypeImage, c
 	return nil
 }
 
@@ -174,7 +174,7 @@ func (r *appMessageRequest) setFile(c *FileContent) error {
 	if c == nil || !validMessageField(c.MediaID) {
 		return errors.New("youdu: invalid file media ID")
 	}
-	r.MsgType, r.File = MsgTypeFile, c
+	r.MsgType, r.File = msgTypeFile, c
 	return nil
 }
 
@@ -213,7 +213,7 @@ func (r *appMessageRequest) setNews(c *NewsContent) error {
 	if c == nil || len(c.Articles) == 0 || len(c.Articles) > maxMessageItems {
 		return errors.New("youdu: expected 1 to 5 articles")
 	}
-	r.MsgType = MsgTypeMpNews
+	r.MsgType = msgTypeMpNews
 	r.News = make([]articlePayload, len(c.Articles))
 	for i, a := range c.Articles {
 		if !validMessageField(a.Title) || !validMessageField(a.CoverMediaID) ||
@@ -240,6 +240,6 @@ func (r *appMessageRequest) setExternalLinks(c *ExternalLinksContent) error {
 			return fmt.Errorf("youdu: invalid external link at index %d", i)
 		}
 	}
-	r.MsgType, r.ExternalLinks = MsgTypeExLink, c.Links
+	r.MsgType, r.ExternalLinks = msgTypeExLink, c.Links
 	return nil
 }

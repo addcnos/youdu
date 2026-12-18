@@ -149,7 +149,7 @@ func (r *appMessageRequest) setSystem(c *SystemContent) error {
 			return fmt.Errorf("system message part at index %d: %w", i, err)
 		}
 	}
-	r.MsgType = MsgTypeSysMsg
+	r.MsgType = msgTypeSysMsg
 	r.System = &systemPayload{Title: c.Title, PopDuration: c.PopDuration, Parts: parts}
 	return nil
 }
@@ -161,7 +161,7 @@ func (r *appMessageRequest) setSMS(c *SMSContent) error {
 	if !validMessageField(c.Content) {
 		return errors.New("youdu: expected non-blank UTF-8 SMS content")
 	}
-	r.MsgType, r.SMS = MsgTypeSMS, c
+	r.MsgType, r.SMS = msgTypeSMS, c
 	return nil
 }
 
@@ -214,6 +214,6 @@ func (r *appMessageRequest) setMail(c *MailContent) error {
 	default:
 		return errors.New("youdu: unsupported mail action")
 	}
-	r.MsgType, r.Mail = MsgTypeMail, mail
+	r.MsgType, r.Mail = msgTypeMail, mail
 	return nil
 }
