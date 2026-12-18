@@ -14,3 +14,4 @@
     - [第三方认证](enterprise_contacts/thirdAuth.md)
     - [群管理](enterprise_contacts/groups.md)
 6. [素材管理](media/README.md)
+7. [自定义菜单](menu/README.md)

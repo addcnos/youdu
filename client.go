@@ -5,6 +5,7 @@ import "github.com/addcnos/youdu/v3/internal/crypto"
 // Client sends requests for one Youdu application.
 type Client struct {
 	Media    MediaService
+	Menus    MenuService
 	Messages MessageService
 	Sessions SessionService
 	SSO      SSOService
@@ -35,6 +36,7 @@ func NewClient(baseURL string, buin int, appID, aesKey string, opts ...Option) (
 		c.config.tokenProvider = &cachedTokenProvider{client: c}
 	}
 	c.Media = &mediaService{client: c}
+	c.Menus = &menuService{client: c}
 	c.Messages = &messageService{client: c}
 	c.Sessions = &sessionService{client: c}
 	c.SSO = &ssoService{client: c}

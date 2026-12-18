@@ -1,6 +1,8 @@
 package protocol
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,16 +23,39 @@ func DecodeFile(header http.Header, body io.Reader, dst io.Writer, limit int64, 
 	if err != nil {
 		return FileInfo{}, err
 	}
+	if int64(len(data)) != info.Size {
+		return FileInfo{}, errors.New("youdu: downloaded file size mismatch")
+	}
+	if err := writeFile(dst, data); err != nil {
+		return FileInfo{}, err
+	}
+	return info, nil
+}
+
+// DecodeZIP checks the encrypted frame and ZIP directory before writing.
+// Menu exports have no encrypted metadata header or declared plaintext size.
+func DecodeZIP(body io.Reader, dst io.Writer, limit int64, codec *crypto.Codec) error {
+	data, err := readEncryptedFile(body, limit, codec)
+	if err != nil {
+		return err
+	}
+	if _, err := zip.NewReader(bytes.NewReader(data), int64(len(data))); err != nil {
+		return err
+	}
+	return writeFile(dst, data)
+}
+
+func writeFile(dst io.Writer, data []byte) error {
 	n, err := dst.Write(data)
 	if err != nil {
 		// A writer can itself return a Youdu error. Keep it distinct from
 		// server responses so it cannot invalidate a token or trigger replay.
-		return FileInfo{}, fmt.Errorf("youdu: write file: %w", err)
+		return fmt.Errorf("youdu: write file: %w", err)
 	}
 	if n != len(data) {
-		return FileInfo{}, io.ErrShortWrite
+		return io.ErrShortWrite
 	}
-	return info, nil
+	return nil
 }
 
 func fileMetadata(header http.Header, limit int64, codec *crypto.Codec) (FileInfo, error) {
@@ -53,24 +78,25 @@ func fileMetadata(header http.Header, limit int64, codec *crypto.Codec) (FileInf
 	return info, nil
 }
 
-func readEncryptedFile(body io.Reader, size int64, codec *crypto.Codec) ([]byte, error) {
-	expected, err := codec.EncodedLen(size)
+func readEncryptedFile(body io.Reader, limit int64, codec *crypto.Codec) ([]byte, error) {
+	maxEncoded, err := codec.EncodedLen(limit)
 	if err != nil {
 		return nil, err
 	}
-	data, err := io.ReadAll(io.LimitReader(body, expected+1))
+	data, err := io.ReadAll(io.LimitReader(body, maxEncoded+1))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) != expected {
+	if int64(len(data)) > maxEncoded || bytes.ContainsAny(data, "\r\n") {
 		return nil, errors.New("youdu: unexpected encrypted file length")
 	}
 	plain, err := codec.Decrypt(string(data))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(plain)) != size {
-		return nil, errors.New("youdu: downloaded file size mismatch")
+	// Several plaintext lengths can produce the same padded frame size.
+	if int64(len(plain)) > limit {
+		return nil, errors.New("youdu: file limit exceeded")
 	}
 	return plain, nil
 }

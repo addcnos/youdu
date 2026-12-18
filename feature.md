@@ -47,8 +47,9 @@
 
 ## 自定义菜单
 
-- [ ] 下载消息数据
-- [ ] 第三方接口处理响应
+- [x] [下载消息数据](docs/menu/README.md#下载消息数据) `client.Menus.Download(ctx, fileID, dst)`
+- [x] [读取消息和附件](docs/menu/README.md#读取消息和附件) `youdu.ReadArchive(src, size, maxExpanded)`
+- [第三方接口处理响应](docs/menu/README.md#第三方接口处理响应)由接入方负责
 
 ## 企业通讯录
 
