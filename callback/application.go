@@ -6,7 +6,8 @@ import (
 	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
-// Application message kinds for [Handler.Handle].
+// Message kinds for [Handler.Handle]. Text, image and file may also occur
+// on a separate [NewSessionHandler] endpoint.
 const (
 	KindText  = "text"
 	KindImage = "image"
@@ -36,14 +37,7 @@ func ParseApplication(ev *Event) (*ApplicationMessage, error) {
 	// payload or use a session ID as a substitute for an application package ID.
 	var kind string
 	var data json.RawMessage
-	fields := protocol.Fields{
-		"msgType": &kind,
-		KindText:  nil, KindImage: nil, KindFile: nil, KindSMS: nil,
-		// These top-level fields belong to session callbacks (41-144).
-		"msgId": nil, "sessionId": nil, "version": nil, "receiver": nil, "receivers": nil,
-		"session_create": nil, "session_update": nil, "audio": nil, "complex": nil,
-		"broadcast": nil, "system": nil,
-	}
+	fields := messageFields(&kind)
 	switch ev.Kind {
 	case KindText, KindImage, KindFile, KindSMS:
 		fields[ev.Kind] = &data
@@ -57,14 +51,14 @@ func ParseApplication(ev *Event) (*ApplicationMessage, error) {
 		return parseAttachment(kind, data)
 	}
 	msg := new(ApplicationMessage)
-	content := protocol.Fields{"content": &msg.Content}
+	content := protocol.Fields{contentKey: &msg.Content}
 	if ev.Kind == KindSMS {
 		content["mobiles"] = &msg.Mobiles
 	}
 	if json.Unmarshal(data, &content) != nil || !validText(msg.Content) {
 		return nil, errInvalidEvent
 	}
-	if ev.Kind == KindSMS && (len(msg.Mobiles) == 0 || !validMobiles(msg.Mobiles)) {
+	if ev.Kind == KindSMS && (len(msg.Mobiles) == 0 || !validTexts(msg.Mobiles)) {
 		return nil, errInvalidEvent
 	}
 	return msg, nil
@@ -92,21 +86,12 @@ func parseAttachment(kind string, data json.RawMessage) (*ApplicationMessage, er
 	return &msg, nil
 }
 
-func validMobiles(mobiles []string) bool {
-	for _, number := range mobiles {
-		if !validText(number) {
-			return false
-		}
-	}
-	return true
-}
-
 // SMSResult returns the encrypted delivery report for an SMS gateway request.
 // Pass the numbers sent successfully and those that failed. A nil list is
 // encoded as an empty array. Blank numbers cause [Codec.Encode] to fail.
 // Use [Success] if the gateway does not report individual results.
 func SMSResult(successful, failed []string) Reply {
-	if !validMobiles(successful) || !validMobiles(failed) {
+	if !validTexts(successful) || !validTexts(failed) {
 		return Reply{}
 	}
 	if successful == nil {

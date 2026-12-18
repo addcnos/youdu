@@ -121,3 +121,8 @@
 - [x] [HTTP 接入](docs/callback/README.md#http-接入) `callback.NewHandler(codec)`
 - [x] [文本、图片、文件与短信](docs/callback/README.md#应用消息) `callback.ParseApplication(event)`
 - [x] [短信发送结果](docs/callback/README.md#短信发送结果) `callback.SMSResult(successful, failed)`
+
+## 会话消息回调
+
+- [x] [会话审计接入](docs/callback/README.md#会话审计) `callback.NewSessionHandler(codec)`
+- [x] [会话变更、单聊、多人消息、广播和系统通知](docs/callback/README.md#会话事件字段) `callback.ParseSession(event)`
