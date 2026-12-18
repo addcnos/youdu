@@ -68,9 +68,9 @@
 - [x] 更新用户部门职务信息 `user.go@UpdateUserPosition`
 - [x] 删除用户 `user.go@DeleteUser`
 - [x] 批量删除用户 `user.go@BatchDeleteUser`
-- [x] 获取用户信息 `user.go@GetUser`
-- [x] 获取部门用户详细信息 `user.go@GetDeptUserList`
-- [x] 获取部门用户 `user.go@GetDeptUserSimpleList`
+- [x] [获取用户信息](docs/enterprise_contacts/users.md#获取用户信息) `client.Users.Get(ctx, userID)`
+- [x] [获取部门用户详细信息](docs/enterprise_contacts/users.md#获取部门用户详细信息) `client.Users.List(ctx, deptID)`
+- [x] [获取部门用户](docs/enterprise_contacts/users.md#获取部门用户) `client.Users.ListSimple(ctx, deptID)`
 - [ ] 设置用户头像
 - [ ] 获取用户头像
 - [ ] 更新用户拓展属性字段

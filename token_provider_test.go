@@ -389,13 +389,17 @@ func testTokenRetry(t *testing.T) {
 				}))
 			}
 			c := tokenClient(t, server.URL, opts...)
-			user, err := c.GetUser(t.Context(), "alice")
+			user, err := c.Users.Get(t.Context(), "alice")
 			switch tc.name {
 			case "expired", "invalid":
 				require.NoError(t, err)
 				assert.Equal(t, "alice", user.UserID)
 			case "expired then HTTP":
-				assert.ErrorIs(t, err, ErrUnexpectedResponseCode)
+				var apiErr *Error
+				require.ErrorAs(t, err, &apiErr)
+				assert.Equal(t, http.StatusServiceUnavailable, apiErr.HTTPStatus)
+				assert.Zero(t, apiErr.Code)
+				assert.Nil(t, user)
 			case failure:
 				assert.ErrorIs(t, err, fail)
 			case "unrelated":
@@ -489,7 +493,7 @@ func testTokenStandard(t *testing.T) {
 	get := operation{method: http.MethodGet, path: "/cgi/user/get", accessToken: true, replayable: true}
 	params := url.Values{"userId": {"a & b"}}
 	require.NoError(t, c.do(t.Context(), get, params, nil))
-	require.Error(t, c.do(t.Context(), get, params, &UserResponse{}))
+	require.Error(t, c.do(t.Context(), get, params, &User{}))
 	assert.EqualValues(t, 2, fetches.Load())
 }
 
@@ -603,7 +607,7 @@ func testTokenRecheck(t *testing.T) {
 		require.NoError(t, err)
 		return true
 	}))
-	user, err := c.GetUser(t.Context(), "alice")
+	user, err := c.Users.Get(t.Context(), "alice")
 	require.NoError(t, err)
 	assert.Equal(t, "alice", user.UserID)
 	assert.EqualValues(t, 2, attempts.Load())

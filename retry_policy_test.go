@@ -274,7 +274,7 @@ func testRetryOperations(t *testing.T) {
 	defer server.Close()
 	c := retryClient(t, server.URL+"/proxy/")
 
-	user, err := c.GetUser(t.Context(), "alice")
+	user, err := c.Users.Get(t.Context(), "alice")
 	require.NoError(t, err)
 	assert.Equal(t, "alice", user.UserID)
 	_, err = c.DeleteDept(t.Context(), 12)
