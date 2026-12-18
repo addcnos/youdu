@@ -147,6 +147,9 @@ type Event struct {
 	// Application is populated by [NewHandler] before dispatch. When using
 	// [Codec.Parse] directly, decode it with [ParseApplication].
 	Application *ApplicationMessage `json:"-"`
+	// Session is populated by [NewSessionHandler] for message audit events.
+	// When using [Codec.Parse] directly, decode it with [ParseSession].
+	Session *SessionEvent `json:"-"`
 }
 
 // Parse verifies the callback before decryption and returns nil on any error.
@@ -188,6 +191,15 @@ func validText(s string) bool {
 	return strings.TrimSpace(s) != "" && !strings.ContainsRune(s, utf8.RuneError)
 }
 
+func validTexts(values []string) bool {
+	for _, value := range values {
+		if !validText(value) {
+			return false
+		}
+	}
+	return true
+}
+
 func digits(s string) bool {
 	for _, r := range s {
 		if r < '0' || r > '9' {
@@ -195,4 +207,19 @@ func digits(s string) bool {
 		}
 	}
 	return s != ""
+}
+
+const contentKey = "content"
+
+// Reserve known message bodies and routing fields. Each endpoint enables
+// only its own fields, so shared kinds cannot cross endpoints.
+func messageFields(kind *string) protocol.Fields {
+	return protocol.Fields{
+		"msgType": kind,
+		KindText:  nil, KindImage: nil, KindFile: nil, KindSMS: nil,
+		// These top-level fields belong to session callbacks (41-144).
+		"msgId": nil, "sessionId": nil, "version": nil, "receiver": nil, "receivers": nil,
+		KindSessionCreate: nil, KindSessionUpdate: nil, KindAudio: nil, KindComplex: nil,
+		KindBroadcast: nil, KindSystem: nil,
+	}
 }

@@ -28,7 +28,7 @@ func textEndpoint(
 使用 `context` 和 `net/http`，例如 `mux.Handle("/youdu", textEndpoint(codec, acceptText))`。接收函数在请求上下文中同步运行，可被并发调用。重复注册同一类型会替换处理函数，传 `nil` 取消注册。已经开始的处理不受影响。
 
 - 仅接受 POST，包含加密信封的完整请求体上限为 1 MiB。其他方法返回 405，超限返回 413。
-- 验签失败或外层 `toBuin`、`toApp` 不匹配时返回 403。格式错误、解密失败、密文内 AppID 不匹配、非应用消息和未知类型返回 400。已支持却未注册的类型返回 404。
+- 验签失败或外层 `toBuin`、`toApp` 不匹配时返回 403。格式错误、解密失败、密文内 AppID 不匹配、事件与接收端类型不符或类型未知时返回 400。已支持却未注册的类型返回 404。
 - 返回非空错误或无效应答时，服务返回 500 并隐藏内部错误。分发前或写回应答前发现请求已取消时返回 503。有效业务应答使用 HTTP 200，具体结果由 `errcode` 表示。
 
 ### 应用消息
@@ -62,6 +62,48 @@ handler.Handle(callback.KindSMS, func(ctx context.Context, ev *callback.Event) (
 ```
 
 如果不需要逐个号码回报结果，业务处理完成后可返回 `callback.Success(), nil`。不要在日志中记录手机号、短信内容或原始事件。
+
+### 会话审计
+
+先确认有度服务端已启用消息审计插件，并在后台为消息审计应用配置独立的回调 URL。使用该应用的凭据创建 `codec`，将下例的处理器挂到这个地址。即使是同名的文本或文件事件，普通应用读取 `ev.Application`，审计应用读取 `ev.Session`。
+
+```go
+func auditEndpoint(
+    codec *callback.Codec,
+    accept func(context.Context, *callback.Event) error,
+) http.Handler {
+    h := callback.NewSessionHandler(codec)
+    receive := func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
+        if err := accept(ctx, ev); err != nil {
+            return callback.Reply{}, err
+        }
+        return callback.Success(), nil
+    }
+    for _, kind := range []string{
+        callback.KindSessionCreate, callback.KindSessionUpdate,
+        callback.KindText, callback.KindComplex, callback.KindImage,
+        callback.KindFile, callback.KindAudio, callback.KindBroadcast, callback.KindSystem,
+    } {
+        h.Handle(kind, receive)
+    }
+    return h
+}
+```
+
+`accept` 由业务方提供，可靠接收后尽快返回，避免有度重投。可用 `ev.Session.MessageID` 或 `ev.PackageID` 结合应用标识做幂等处理。两者都可能缺失，不能用零值统一去重。自行接入 HTTP 时，先用 `codec.Parse` 验签解密，再调用 `callback.ParseSession(ev)` 获取相同的会话数据，最后用 `codec.Encode(callback.Success())` 确认接收。
+
+### 会话事件字段
+
+[会话消息回调](https://youdu.cn/doc#41-144)保留原始 `ev.Kind`、`ev.FromUser`、`ev.CreateTime` 和 `ev.Raw`。下表列出 `ev.Session` 上的常用字段。
+
+| 回调 | 注册类型 | 读取方式 |
+| --- | --- | --- |
+| 创建、修改会话 | `KindSessionCreate`、`KindSessionUpdate` | `SessionID`、`Version`、`Owner` 和 `Title`。创建时读取 `Type`、`Members`，修改时读取 `AddMembers`、`RemoveMembers`。`Title` 为 `*string`，`nil` 表示未提供标题，非空指针可以指向空字符串。 |
+| 文本、文件、语音 | `KindText`、`KindFile`、`KindAudio` | `Parts[0]` 包含正文 `Content` 或附件的 `MediaID`、`Size`。文件另有 `Name`。 |
+| 单图、混排 | `KindComplex`、`KindImage` | 顺序遍历 `Parts`。按每段的 `Kind` 读取文本、链接的 `Title` 和 `URL`，或图片的 `MediaID`、`Name` 和 `Size`。 |
+| 广播、系统通知 | `KindBroadcast`、`KindSystem` | `Title` 和 `Parts` 为通知内容。`Receivers` 为实际接收人，`SelectedUsers` 和 `SelectedDepartments` 为手选范围。部门 ID 为 0 表示全选。系统通知可无发送人。 |
+
+单聊的接收人见 `Receiver`，多人会话标识及版本见 `SessionID` 和 `Version`。消息 ID 和版本均为 `int64`。单图示例使用 `complex.image_id`，字段表使用 `image.media_id`，两者均解析为一段 `KindImage`。混排中的文本、链接、图片按原顺序保留，包括重复项。业务方应自行校验外部链接，避免记录原始审计数据。
 
 ### 从 v2 迁移
 

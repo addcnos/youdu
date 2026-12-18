@@ -297,6 +297,11 @@ handler.Handle(callback.KindText, func(ctx context.Context, ev *callback.Event) 
 mux.Handle("/youdu", handler)
 ```
 
+For [session audit callbacks](docs/callback/README.md#会话审计), use a
+separate endpoint with `callback.NewSessionHandler(auditCodec)`. Register
+the original message kinds and read `ev.Session.Parts` in order. A single
+image and a mixed message can both arrive as `callback.KindComplex`.
+
 For manual dispatch, first verify the signed envelope and then parse the
 application-specific fields.
 

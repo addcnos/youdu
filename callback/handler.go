@@ -19,6 +19,7 @@ type HandlerFunc func(context.Context, *Event) (Reply, error)
 // authenticated before dispatch. Registration and serving are concurrent-safe.
 type Handler struct {
 	codec  *Codec
+	parse  func(*Event) error
 	mu     sync.RWMutex
 	routes map[string]HandlerFunc
 }
@@ -27,11 +28,27 @@ type Handler struct {
 // codec and endpoint for each application. POST bodies are limited to 1 MiB,
 // including the JSON envelope. A nil or uninitialized codec fails closed.
 func NewHandler(codec *Codec) *Handler {
-	return &Handler{codec: codec}
+	return &Handler{codec: codec, parse: func(ev *Event) error {
+		var err error
+		ev.Application, err = ParseApplication(ev)
+		return err
+	}}
+}
+
+// NewSessionHandler binds a message audit endpoint to the audit application's
+// codec. It uses the same POST limit and signature checks as [NewHandler].
+// Register [KindComplex] for both single images and mixed content. Register
+// [KindImage] as well for servers using the image form of the field table.
+func NewSessionHandler(codec *Codec) *Handler {
+	return &Handler{codec: codec, parse: func(ev *Event) error {
+		var err error
+		ev.Session, err = ParseSession(ev)
+		return err
+	}}
 }
 
 // Handle registers or replaces the callback for kind. Passing nil removes it.
-// Only [KindText], [KindImage], [KindFile] and [KindSMS] are dispatched.
+// Dispatch uses the original msgType within the endpoint's callback category.
 // A request already executing a callback continues using that function.
 func (h *Handler) Handle(kind string, fn HandlerFunc) {
 	h.mu.Lock()
@@ -47,7 +64,7 @@ func (h *Handler) Handle(kind string, fn HandlerFunc) {
 }
 
 // ServeHTTP dispatches the validated [Event] and writes its encoded reply.
-// Youdu may redeliver notifications. Use the package ID to recognize retries
+// Youdu may redeliver notifications. Use available package or message IDs
 // and acknowledge promptly after accepting the notification.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -123,8 +140,7 @@ func (h *Handler) readEvent(w http.ResponseWriter, r *http.Request) (*Event, int
 		}
 		return nil, http.StatusBadRequest
 	}
-	ev.Application, err = ParseApplication(ev)
-	if err != nil {
+	if err := h.parse(ev); err != nil {
 		return nil, http.StatusBadRequest
 	}
 	return ev, http.StatusOK
