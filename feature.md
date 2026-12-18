@@ -33,9 +33,9 @@
 
 ## 会话管理
 
-- [x] 创建会话 `session.go@CreateSession`
-- [x] 获取会话 `session.go@GetSession`
-- [x] 修改会话 `session.go@UpdateSession`
+- [x] [创建会话](docs/session_manage/README.md#创建会话) `client.Sessions.Create(ctx, req)`
+- [x] [获取会话](docs/session_manage/README.md#获取会话) `client.Sessions.Get(ctx, id)`
+- [x] [修改会话](docs/session_manage/README.md#修改会话) `client.Sessions.Update(ctx, req)`
 
 ## 会话消息
 
