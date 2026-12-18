@@ -1,5 +1,9 @@
 # 功能清单
 
+## 客户端
+
+- [x] [按操作控制重试](README.md#retry-behavior) `WithRetryPolicy`，默认仅对明确可重放的查询重试一次
+
 ## 企业应用
 
 ### 发送应用消息

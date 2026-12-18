@@ -1,0 +1,283 @@
+package youdu
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func retryClient(t *testing.T, baseURL string, opts ...Option) *Client {
+	t.Helper()
+	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	c, err := NewClient(baseURL, 123, "test-app", key, opts...)
+	require.NoError(t, err)
+	c.token = &token{Token: "sample+&/ token", Expired: time.Now().Add(time.Hour)}
+	return c
+}
+
+func TestRetryPolicy(t *testing.T) {
+	t.Run("public operations", testRetryOperations)
+	t.Run("eligibility and budget", testRetryBudget)
+	t.Run("cancel during backoff", testRetryCancel)
+	t.Run("body replay", testRetryBody)
+	t.Run("transport error", testRetryTransport)
+	t.Run("changed target", testRetryTarget)
+	t.Run("nil policy", func(t *testing.T) {
+		_, err := newConfig("https://youdu.invalid", 123, "test-app", []Option{WithRetryPolicy(nil)})
+		require.Error(t, err)
+	})
+}
+
+func retryQuery() operation {
+	return operation{
+		method: http.MethodGet, path: "/cgi/user/get", replayable: true,
+		encode: encodeQuery,
+		decode: func(*http.Response, any) error { return nil },
+	}
+}
+
+func testRetryBudget(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		status       int
+		policy       RetryPolicy
+		customClient bool
+		unsafe       bool
+		retryAfter   []string
+		want         int
+	}{
+		{name: "continuous failure", status: http.StatusServiceUnavailable, want: 2},
+		{name: "rate limited", status: http.StatusTooManyRequests, want: 2},
+		{name: "long delay", status: http.StatusServiceUnavailable, retryAfter: []string{"120"}, want: 1},
+		{name: "overflow", status: http.StatusTooManyRequests, retryAfter: []string{"36028797018963968"}, want: 1},
+		{name: "server delay", status: http.StatusBadGateway, retryAfter: []string{"2"}, want: 1},
+		{
+			name: "future date", status: http.StatusServiceUnavailable, want: 1,
+			retryAfter: []string{"Fri, 31 Dec 9999 23:59:59 GMT"},
+		},
+		{name: "empty delay", status: http.StatusTooManyRequests, retryAfter: []string{""}, want: 1},
+		{name: "conflicting delays", status: http.StatusTooManyRequests, retryAfter: []string{"0", "120"}, want: 1},
+		{name: "unknown status", status: 600, want: 1},
+		{name: "bad request", status: http.StatusBadRequest, want: 1},
+		{name: "custom policy", status: http.StatusRequestTimeout, policy: alwaysRetry, want: 2},
+		{name: "disabled", status: http.StatusServiceUnavailable, policy: neverRetry, want: 1},
+		{name: "unknown GET", status: http.StatusServiceUnavailable, unsafe: true, policy: alwaysRetry, want: 1},
+		{name: "injected", status: http.StatusServiceUnavailable, customClient: true, policy: alwaysRetry, want: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				if tc.retryAfter == nil {
+					w.Header().Set("Retry-After", "0")
+				}
+				for _, value := range tc.retryAfter {
+					w.Header().Add("Retry-After", value)
+				}
+				w.WriteHeader(tc.status)
+			}))
+			defer server.Close()
+			op := retryQuery()
+			if tc.unsafe {
+				op.path, op.replayable = "/cgi/unknown", false
+			}
+			var opts []Option
+			var decisions int
+			if tc.policy != nil {
+				opts = append(opts, WithRetryPolicy(func(path string, attempt, status int, err error) bool {
+					decisions++
+					assert.Equal(t, op.path, path)
+					assert.Equal(t, 1, attempt)
+					assert.Equal(t, tc.status, status)
+					assert.NoError(t, err)
+					return tc.policy(path, attempt, status, err)
+				}))
+			}
+			if tc.customClient {
+				opts = append(opts, WithHTTPClient(server.Client()))
+			}
+			c := retryClient(t, server.URL+"/proxy", opts...)
+			err := c.do(t.Context(), op, url.Values{"accessToken": {c.token.Token}}, nil)
+			var apiErr *Error
+			require.ErrorAs(t, err, &apiErr)
+			assert.Equal(t, tc.status, apiErr.HTTPStatus)
+			assert.EqualValues(t, tc.want, calls.Load())
+			if tc.customClient || tc.unsafe || tc.policy == nil {
+				assert.Zero(t, decisions)
+			} else {
+				assert.Equal(t, 1, decisions)
+			}
+		})
+	}
+}
+
+func alwaysRetry(string, int, int, error) bool { return true }
+func neverRetry(string, int, int, error) bool  { return false }
+
+func testRetryTarget(t *testing.T) {
+	for _, mutate := range []RequestOptionFunc{
+		func(r *http.Request) error { r.URL.Path = "/cgi/group/delete"; return nil },
+		func(r *http.Request) error { r.Host = "other.invalid"; return nil },
+		func(r *http.Request) error { r.Method = http.MethodPost; return nil },
+	} {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls.Add(1)
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}))
+		c := retryClient(t, server.URL, WithRetryPolicy(alwaysRetry))
+		err := c.do(t.Context(), retryQuery(), url.Values{}, nil, mutate)
+		server.Close()
+		require.Error(t, err)
+		assert.EqualValues(t, 1, calls.Load())
+	}
+}
+
+func testRetryCancel(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Retry-After", "1")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := retryClient(t, server.URL, WithRetryPolicy(func(string, int, int, error) bool {
+		time.AfterFunc(10*time.Millisecond, cancel)
+		return true
+	}))
+	err := c.do(ctx, retryQuery(), url.Values{}, nil)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.EqualValues(t, 1, calls.Load())
+}
+
+func testRetryBody(t *testing.T) {
+	body := func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("sample")), nil }
+	rewindErr := errors.New("cannot rewind")
+	for _, tc := range []struct {
+		name    string
+		getBody func() (io.ReadCloser, error)
+		want    int
+	}{
+		{"rewindable", body, 2},
+		{"stream", nil, 1},
+		{"rewind error", func() (io.ReadCloser, error) { return nil, rewindErr }, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				data, err := io.ReadAll(r.Body)
+				assert.NoError(t, err)
+				assert.True(t, string(data) == "sample")
+				if calls.Add(1) == 1 {
+					w.Header().Set("Retry-After", "0")
+					w.WriteHeader(http.StatusServiceUnavailable)
+				}
+			}))
+			defer server.Close()
+			c := retryClient(t, server.URL)
+			op := retryQuery()
+			op.method, op.path = http.MethodPost, "/cgi/media/search"
+			op.encode = func(req *http.Request, _ any) error {
+				req.Body, _ = body()
+				req.GetBody = tc.getBody
+				return nil
+			}
+			err := c.do(t.Context(), op, nil, nil)
+			assert.EqualValues(t, tc.want, calls.Load())
+			switch {
+			case tc.want == 2:
+				require.NoError(t, err)
+			case tc.getBody == nil:
+				var apiErr *Error
+				require.ErrorAs(t, err, &apiErr)
+				assert.Equal(t, http.StatusServiceUnavailable, apiErr.HTTPStatus)
+			default:
+				require.ErrorIs(t, err, rewindErr)
+			}
+		})
+	}
+}
+
+func testRetryTransport(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			panic(http.ErrAbortHandler)
+		}
+	}))
+	defer server.Close()
+	var decisions int
+	c := retryClient(t, server.URL, WithRetryPolicy(func(_ string, _, status int, err error) bool {
+		decisions++
+		assert.Zero(t, status)
+		require.Error(t, err)
+		assert.False(t, strings.Contains(err.Error(), "accessToken"))
+		return true
+	}))
+	err := c.do(t.Context(), retryQuery(), url.Values{"accessToken": {c.token.Token}}, nil)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, calls.Load())
+	assert.Equal(t, 1, decisions)
+}
+
+func testRetryOperations(t *testing.T) {
+	var queries, deletes, sends atomic.Int32
+	ciphertext, err := retryClient(t, "https://youdu.invalid").codec.Encrypt([]byte(`{"userId":"alice"}`))
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /proxy/cgi/user/get", func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "alice", r.URL.Query().Get("userId"))
+		if queries.Add(1) == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		assert.NoError(t, json.NewEncoder(w).Encode(Response{Encrypt: ciphertext}))
+	})
+	mux.HandleFunc("GET /proxy/cgi/dept/delete", func(w http.ResponseWriter, _ *http.Request) {
+		if deletes.Add(1) == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		assert.NoError(t, json.NewEncoder(w).Encode(Response{}))
+	})
+	mux.HandleFunc("POST /proxy/cgi/msg/send", func(w http.ResponseWriter, r *http.Request) {
+		n, err := io.Copy(io.Discard, r.Body)
+		assert.NoError(t, err)
+		assert.Positive(t, n)
+		if sends.Add(1) == 1 {
+			panic(http.ErrAbortHandler) // Delivery succeeded but the response was lost.
+		}
+		assert.NoError(t, json.NewEncoder(w).Encode(Response{}))
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	c := retryClient(t, server.URL+"/proxy/")
+
+	user, err := c.GetUser(t.Context(), "alice")
+	require.NoError(t, err)
+	assert.Equal(t, "alice", user.UserID)
+	_, err = c.DeleteDept(t.Context(), 12)
+	assert.ErrorIs(t, err, ErrUnexpectedResponseCode)
+	_, err = c.SendTextMessage(t.Context(), TextMessageRequest{ToUser: "alice", Text: MessageText{Content: "hello"}})
+	assert.Error(t, err)
+	assert.EqualValues(t, 2, queries.Load())
+	assert.EqualValues(t, 1, deletes.Load())
+	assert.EqualValues(t, 1, sends.Load())
+}
