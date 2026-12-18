@@ -26,25 +26,10 @@ type MessageFile struct {
 	Size    int64  `json:"size"`
 }
 
-type MessageMpNews struct {
-	Title     string `json:"title"`
-	MediaID   string `json:"media_id"`
-	Content   string `json:"content"`
-	Digest    string `json:"digest,omitempty"`
-	ShowFront int    `json:"showFront,omitempty"`
-}
-
 type MessageLink struct {
 	Title  string `json:"title"`
 	URL    string `json:"url"`
 	Action int    `json:"action,omitempty"`
-}
-
-type MessageExLink struct {
-	Title   string `json:"title"`
-	URL     string `json:"url"`
-	MediaID string `json:"media_id"`
-	Digest  string `json:"digest,omitempty"`
 }
 
 type MessageSysMessageToAll struct {

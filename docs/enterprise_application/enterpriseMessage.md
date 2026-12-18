@@ -3,9 +3,10 @@
 
 参考[有度服务端 API · 发送应用消息](https://youdu.cn/doc#41-137)。
 
-#### 文本消息
-
 在 v3 中，使用 `github.com/addcnos/youdu/v3` 创建客户端。应用凭证和消息加密由 SDK 处理。
+下列示例分别发送一条消息，复用同一个 `client` 和接收对象 `to`。
+
+#### 文本消息
 
 ```go
 client, err := youdu.NewClient(baseURL, buin, appID, aesKey)
@@ -35,112 +36,90 @@ if err := client.Messages.Send(ctx, to, youdu.Text("你好"),
 
 正文须为非空白的 UTF-8 文本，支持表情和换行。SDK 保留原文，按有度文档，超过 600 个字符的部分由服务端截取。
 
-**从旧版迁移**　文本消息从 `SendTextMessage` 或 `SendMessage` 改用 `client.Messages.Send`。
-原来的 `TextMessageRequest`、`MessageRequest` 和 `InterfaceMessageRequest` 已移除。无需设置 `msgType`。
-方法只返回 `error`，业务失败时可用 `errors.As` 提取 `*youdu.Error`。网络中断时消息可能已经送达，
-请先核对结果再决定是否重发。SDK 默认只发送一次，注入 HTTP 客户端时请检查其重试策略。
-
 [可运行示例](../../example_message_test.go)只访问本地模拟服务。
+
+#### 图片消息
+
+使用[上传素材](https://youdu.cn/doc#41-151)返回的图片 ID。SDK 发送时直接引用素材。
+
+```go
+return client.Messages.Send(ctx, to, youdu.Image(imageID))
+```
+
+#### 文件消息
+
+应用文件消息只需要已上传的文件素材 ID。
+
+```go
+return client.Messages.Send(ctx, to, youdu.File(fileID))
+```
+
+#### 隐式链接
+
+默认直接打开链接。仅对可信的单点登录地址使用 `.WithSSO()`，有度客户端会在打开时附加
+`userName` 和 `token`。隐式链接与外链的标题最多 64 个字符。
+
+```go
+link := youdu.Link("工作台", "https://portal.example.com")
+return client.Messages.Send(ctx, to, link)
+```
+
+```go
+login := youdu.Link("考勤", "https://portal.example.com/sso").WithSSO()
+return client.Messages.Send(ctx, to, login)
+```
+
+#### 图文消息
+
+每次传入 1–5 篇文章，顺序与传入顺序一致。每篇都要有标题、封面图片素材 ID 和正文。
+`ShowCover` 控制正文中是否也显示封面。摘要可选。有度文档规定标题、正文和摘要的上限
+分别是 64、600 和 120 个字符，超出部分由服务端截取。
+
+```go
+news := youdu.News(
+    youdu.Article{
+        Title: "本周简报", CoverMediaID: coverID, Content: "周五下午举行分享会。",
+        Digest: "本周活动安排", ShowCover: true,
+    },
+    youdu.Article{Title: "报名方式", CoverMediaID: posterID, Content: "请在工作台报名。"},
+)
+return client.Messages.Send(ctx, to, news)
+```
+
+#### 外链消息
+
+每次传入 1–5 条带封面的链接，顺序与传入顺序一致。每条都要有标题、目标 URL 和封面图片素材 ID。
+摘要可选，超过 120 个字符由服务端截取。
+
+```go
+links := youdu.ExternalLinks(youdu.ExternalLink{
+    Title: "活动日历", URL: "https://portal.example.com/events",
+    CoverMediaID: coverID, Digest: "查看近期活动",
+})
+return client.Messages.Send(ctx, to, links)
+```
+
+#### 从旧版迁移
+
+统一使用 `client.Messages.Send(ctx, to, body)`。下表中的旧方法和对应的请求结构体已移除，
+调用方无需设置 `msgType` 或拼接接收人。
+
+| 旧方法 | 新的 `body` |
+| --- | --- |
+| `SendMessage` | 根据消息类型选择下列构造函数 |
+| `SendTextMessage` | `youdu.Text(content)` |
+| `SendImageMessage` | `youdu.Image(imageID)` |
+| `SendFileMessage` | `youdu.File(fileID)` |
+| `SendLinkMessage` | `youdu.Link(title, url)`，原 `action=1` 时追加 `.WithSSO()` |
+| `SendMpNewsMessage` | `youdu.News(articles...)`，用 `Article.ShowCover` 控制正文封面 |
+| `SendExLinkMessage` | `youdu.ExternalLinks(links...)` |
+
+`Messages.Send` 只返回 `error`。业务失败时可用 `errors.As` 提取 `*youdu.Error`。网络中断时消息可能已经送达，
+请先核对结果再决定是否重发。SDK 默认只发送一次，注入 HTTP 客户端时请检查其重试策略。
 
 #### 其他消息类型（旧版示例）
 
-以下示例沿用旧版接口。v3 的 `Messages.Send` 目前支持文本消息。
-
-#####  图片消息
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例图片消息
-imageMessage := &message.ImageMessage{
-    ToUser: "user1|user2|user3",
-    ToDept: "deptId1|deptId2|deptId3",
-    MsgType: message.MsgTypeText,
-    Image: &message.MediaItem{
-        MediaId: "123", //素材文件ID。通过上传素材文件接口获取
-    },
-}
-// 发送
-yd.Message().Send(imageMessage)
-``` 
-#####  文件消息
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例文件消息
-fileMessage := &message.FileMessage{
-    ToUser: "user1|user2|user3",
-    ToDept: "deptId1|deptId2|deptId3",
-    MsgType: message.MsgTypeFile,
-    File: &message.MediaItem{
-        MediaId: "123", //素材文件ID。通过上传素材文件接口获取
-    },
-}
-// 发送
-yd.Message().Send(fileMessage)
-``` 
-#####  图文消息
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例图文消息
-mpNewsMessage := &message.MpNewsMessage{
-    ToUser: "user1|user2|user3",
-    ToDept: "deptId1|deptId2|deptId3",
-    MsgType: message.MsgTypeFile,
-    MpNews: []*message.MpNewsItem{
-        {
-            Title:     "hello world",//标题
-            MediaId:   "123",//封面图片ID。通过上传素材文件接口获取
-            Content:   "hello world",//正文，最长不超过600个字符，超出部分将自动截取
-            Digest:    "hello world",//摘要，最长不超过120个字符，超出部分将自动截取
-            ShowFront: 1,//正文是否显示封面图片。1：显示，0：不显示
-        },
-    },
-}
-// 发送
-yd.Message().Send(mpNewsMessage)
-``` 
-
-#####  隐式链接
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例隐式链接
-linkMessage := &message.MpNewsMessage{
-    ToUser: "user1|user2|user3",
-    ToDept: "deptId1|deptId2|deptId3",
-    MsgType: message.MsgTypeLink,
-    Link: &message.LinkItem{
-			Title:  "title",//标题。最多允许64个字符
-			Url:    "title",//链接
-			Action: 1,//链接打开方式。0：直接打开url；1：url后面带上有度客户端userName和token，可做单点登录
-	},
-}
-// 发送
-yd.Message().Send(linkMessage)
-``` 
-
-#####  外链消息
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例外链消息
-exLinkMessage := &message.ExLinkMessage{
-    ToUser:  "user1|user2|user3",
-    ToDept:  "deptId1|deptId2|deptId3",
-    MsgType: message.MsgTypeExtLink,
-    ExLink: []*message.ExLinkItem{//外链详细信息，最多不超过5条
-        {
-            Title:   "title",//标题。最多允许64个字符
-            Url:     "url",//链接
-            Digest:  "hello world",//摘要，最长不超过120个字符，超出部分将自动截取
-            MediaId: "123",//封面图片的ID。通过上传素材文件接口获取
-        },
-    },
-}
-// 发送
-yd.Message().Send(exLinkMessage)
-``` 
+以下示例沿用旧版接口。
 
 #####  系统消息
 

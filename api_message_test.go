@@ -74,8 +74,20 @@ func newMessageClient(t *testing.T, h http.Handler, opts ...youdu.Option) *youdu
 	return client
 }
 
-// Decode the wire payload independently of the SDK's request types.
 func checkText(t *testing.T, r *http.Request, users, depts, content string) {
+	t.Helper()
+	want := map[string]any{"msgType": "text", "text": map[string]string{"content": content}}
+	if users != "" {
+		want["toUser"] = users
+	}
+	if depts != "" {
+		want["toDept"] = depts
+	}
+	checkMessage(t, r, want)
+}
+
+// Decode the wire payload independently of the SDK's request types.
+func checkMessage(t *testing.T, r *http.Request, want map[string]any) {
 	t.Helper()
 	assert.Equal(t, http.MethodPost, r.Method)
 	assert.Equal(t, messagePath, r.URL.Path)
@@ -96,13 +108,6 @@ func checkText(t *testing.T, r *http.Request, users, depts, content string) {
 	if !assert.NoError(t, err) {
 		return
 	}
-	want := map[string]any{"msgType": "text", "text": map[string]string{"content": content}}
-	if users != "" {
-		want["toUser"] = users
-	}
-	if depts != "" {
-		want["toDept"] = depts
-	}
 	expected, err := json.Marshal(want)
 	assert.NoError(t, err)
 	var got any
@@ -111,7 +116,7 @@ func checkText(t *testing.T, r *http.Request, users, depts, content string) {
 	}
 	encoded, err := json.Marshal(got)
 	assert.NoError(t, err)
-	assert.True(t, string(encoded) == string(expected), "unexpected text payload or recipient")
+	assert.True(t, string(encoded) == string(expected), "unexpected message payload or recipient")
 }
 
 func testTextDelivery(t *testing.T) {

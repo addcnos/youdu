@@ -37,7 +37,7 @@ if err != nil {
 The application ID and AES key configure encryption directly. The v2
 `WithEncryptor` option has been removed.
 
-### Send a text message
+### Send an application message
 
 Build the recipient and content separately. The client obtains an access
 token, encrypts the message and checks the Youdu status.
@@ -53,9 +53,14 @@ audience or `youdu.ToDepartments(7, 9)` for departments alone. Empty
 selections and department ID 0 fail locally. Only `youdu.ToAll()` selects
 the entire organization.
 
+Use the same method with `youdu.Image(mediaID)`, `youdu.File(mediaID)`,
+`youdu.Link(title, url)`, `youdu.News(articles...)` or `youdu.ExternalLinks(links...)`.
+Images and files require an existing media ID. News and external link messages
+each accept one to five items.
+
 `Messages.Send` returns only an error. Check for `*youdu.Error` with
 `errors.As` to inspect a business failure. If the connection drops, check
-delivery before resending. See the [text message guide](docs/enterprise_application/enterpriseMessage.md#文本消息)
+delivery before resending. See the [application message guide](docs/enterprise_application/enterpriseMessage.md#应用消息)
 and [runnable example](example_message_test.go).
 
 ### Application access tokens
