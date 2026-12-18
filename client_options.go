@@ -48,8 +48,8 @@ func WithHTTPClient(client *http.Client) Option {
 	})
 }
 
-// WithTokenProvider makes [Client.GetToken] and authenticated requests use
-// provider in place of the client's built-in token cache and refresh logic.
+// WithTokenProvider makes authenticated requests use provider in place of
+// the client's built-in token cache and refresh logic.
 // Pass the same [TokenProvider] to multiple clients to share tokens by
 // [TokenKey]. A nil provider causes [NewClient] to return an error.
 func WithTokenProvider(provider TokenProvider) Option {

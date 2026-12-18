@@ -177,7 +177,7 @@ func jobEndpoint(
 
 ### 解析事件
 
-应用启动时调用 `callback.New(buin, appID, aesKey, callbackToken)`，检查错误后复用返回的 `*callback.Codec`。最后一个参数使用管理后台为该应用配置的回调签名 Token。`client.GetToken` 返回的访问令牌只用于主动请求。
+应用启动时调用 `callback.New(buin, appID, aesKey, callbackToken)`，检查错误后复用返回的 `*callback.Codec`。最后一个参数使用管理后台为该应用配置的回调签名 Token。SDK 自动管理的应用访问令牌只用于主动请求，不能用于回调验签。
 
 下面的函数接收原始查询串和已限制大小的完整请求体。`handle` 收到验签、目标校验及解密均通过的事件。任一步失败都要向调用方返回错误，避免误发成功应答。
 

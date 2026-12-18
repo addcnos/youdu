@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ import (
 
 func TestEnvelope(t *testing.T) {
 	const appID = "app"
-	codec, err := crypto.NewWithKey(make([]byte, 32), appID)
+	codec, err := crypto.New(base64.StdEncoding.EncodeToString(make([]byte, 32)), appID)
 	require.NoError(t, err)
 
 	t.Run("encrypted JSON", func(t *testing.T) {

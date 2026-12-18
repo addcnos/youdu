@@ -27,7 +27,7 @@ type sessionMessageRequest struct {
 	Sender    string              `json:"sender"`
 	Receiver  string              `json:"receiver,omitempty"`
 	SessionID string              `json:"sessionId,omitempty"`
-	MsgType   MsgType             `json:"msgType"`
+	MsgType   msgType             `json:"msgType"`
 	Text      *TextContent        `json:"text,omitempty"`
 	Image     *ImageContent       `json:"image,omitempty"`
 	File      *SessionFileContent `json:"file,omitempty"`
@@ -91,27 +91,27 @@ func (r *sessionMessageRequest) setContent(body SessionMessage) error {
 		if !validMessageField(r.Text.Content) {
 			return errors.New("youdu: expected non-blank UTF-8 message text")
 		}
-		r.MsgType = MsgTypeText
+		r.MsgType = msgTypeText
 	case r.Image != nil:
 		if !validMessageField(r.Image.MediaID) {
 			return errors.New("youdu: invalid image media ID")
 		}
-		r.MsgType = MsgTypeImage
+		r.MsgType = msgTypeImage
 	case r.File != nil:
 		if !validMessageField(r.File.MediaID) || !validMessageField(r.File.Name) || r.File.Size < 0 {
 			return errors.New("youdu: session file requires a media ID, name and nonnegative size")
 		}
-		r.MsgType = MsgTypeFile
+		r.MsgType = msgTypeFile
 	case r.Voice != nil:
 		if !validMessageField(r.Voice.MediaID) {
 			return errors.New("youdu: invalid voice media ID")
 		}
-		r.MsgType = MsgTypeVoice
+		r.MsgType = msgTypeVoice
 	case r.Video != nil:
 		if !validMessageField(r.Video.MediaID) {
 			return errors.New("youdu: invalid video media ID")
 		}
-		r.MsgType = MsgTypeVideo
+		r.MsgType = msgTypeVideo
 	default:
 		return errors.New("youdu: missing or unsupported session message")
 	}

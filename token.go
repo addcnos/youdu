@@ -34,8 +34,8 @@ type TokenKey struct {
 // safe for concurrent use, including calls for the same [TokenKey].
 // Treat tokens as secrets and keep them out of logs and error messages.
 type TokenProvider interface {
-	// Token returns a valid, non-blank access token for key. [Client.GetToken]
-	// and each authenticated request attempt, including retries, call Token.
+	// Token returns a valid, non-blank access token for key. Each authenticated
+	// request attempt, including retries, calls Token.
 	// A cached token may be reused while it is valid.
 	//
 	// Honor ctx while waiting for a token. If callers share a refresh,
@@ -43,8 +43,8 @@ type TokenProvider interface {
 	// Returning an error stops the request before it is sent. The SDK does
 	// not fall back to its built-in provider.
 	//
-	// Calling GetToken or an authenticated method on a client that uses
-	// this provider would call Token recursively.
+	// Calling an authenticated method on a client that uses this provider
+	// would call Token recursively.
 	Token(ctx context.Context, key TokenKey) (string, error)
 
 	// Invalidate reports that Youdu rejected token for key with code
@@ -65,9 +65,7 @@ func (c *Client) tokenKey() TokenKey {
 	return TokenKey{BaseURL: c.config.baseURL, Buin: c.config.buin, AppID: c.config.appID}
 }
 
-// GetToken returns the current application access token. Authenticated SDK
-// methods call it automatically.
-func (c *Client) GetToken(ctx context.Context) (string, error) {
+func (c *Client) accessToken(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}

@@ -76,7 +76,7 @@ func (c *Client) buildRequest(ctx context.Context, op operation, in any) (*http.
 }
 
 func (c *Client) authorize(req *http.Request) error {
-	token, err := c.GetToken(req.Context())
+	token, err := c.accessToken(req.Context())
 	if err != nil {
 		return err
 	}
