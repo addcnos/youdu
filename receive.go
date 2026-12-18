@@ -5,8 +5,8 @@ import (
 )
 
 var (
-	ErrReceiveEmptyEncrypt = newError(-1, "encrypt is empty")
-	ErrReceiveEmptyData    = newError(-1, "data is empty")
+	ErrReceiveEmptyEncrypt = newProtocolError("encrypt is empty")
+	ErrReceiveEmptyData    = newProtocolError("data is empty")
 )
 
 type ReceiveRequest struct {

@@ -1,21 +1,25 @@
 package youdu
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
+
+	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
-// operation describes one endpoint. A nil authenticate function means the
-// endpoint does not need application credentials.
+// An operation uses the standard Youdu envelope unless it provides a codec.
+// Authentication and replay require explicit opt-in for each endpoint.
 type operation struct {
-	method       string
-	path         string
-	authenticate func(*Client, *http.Request) error
-	encode       func(*http.Request, any) error
-	decode       func(*http.Response, any) error
-	replayable   bool
+	method      string
+	path        string
+	accessToken bool
+	encode      func(*http.Request, any) error
+	decode      func(*http.Response, any) error
+	replayable  bool
 }
 
 func (c *Client) do(ctx context.Context, op operation, in, out any, opts ...RequestOption) error {
@@ -45,19 +49,7 @@ func (c *Client) do(ctx context.Context, op operation, in, out any, opts ...Requ
 	if req.URL.RawQuery != query {
 		query += "&" + req.URL.RawQuery
 	}
-	resp, err := c.send(req, op)
-	if err != nil {
-		return requestError(query, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // Preserve the status or decoding error.
-
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return &Error{HTTPStatus: resp.StatusCode, Message: http.StatusText(resp.StatusCode)}
-	}
-	if err := op.decode(resp, out); err != nil {
-		return requestError(query, err)
-	}
-	return nil
+	return requestError(query, c.send(req, op, out))
 }
 
 func (c *Client) buildRequest(ctx context.Context, op operation, in any) (*http.Request, error) {
@@ -69,15 +61,63 @@ func (c *Client) buildRequest(ctx context.Context, op operation, in any) (*http.
 		return nil, err
 	}
 	req.Header.Set("User-Agent", c.config.userAgent)
+	if op.encode == nil {
+		op.encode = c.encodeStandard
+	}
 	if err := op.encode(req, in); err != nil {
 		return nil, err
 	}
-	if op.authenticate != nil {
-		if err := op.authenticate(c, req); err != nil {
+	if op.accessToken {
+		if err := c.authorize(req); err != nil {
 			return nil, err
 		}
 	}
 	return req, nil
+}
+
+func (c *Client) authorize(req *http.Request) error {
+	token, err := c.GetToken(req.Context())
+	if err != nil {
+		return err
+	}
+	params := req.URL.Query()
+	params.Set("accessToken", token)
+	req.URL.RawQuery = params.Encode()
+	return nil
+}
+
+func (c *Client) encodeStandard(req *http.Request, in any) error {
+	if req.Method == http.MethodGet {
+		return encodeQuery(req, in)
+	}
+	data, err := protocol.Encode(c.codec, c.config.buin, c.config.appID, in)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.ContentLength = int64(len(data))
+	req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
+	req.Body, err = req.GetBody()
+	return err
+}
+
+func decodeEnvelope(resp *http.Response) (protocol.Response, error) {
+	result, err := protocol.Decode(resp.Body)
+	if err != nil {
+		return protocol.Response{}, err
+	}
+	if *result.Code != 0 {
+		return result, &Error{Code: *result.Code, Message: result.Message, HTTPStatus: resp.StatusCode}
+	}
+	return result, nil
+}
+
+func (c *Client) decodeStandard(resp *http.Response, out any) error {
+	result, err := decodeEnvelope(resp)
+	if err != nil || out == nil {
+		return err
+	}
+	return result.Decrypt(c.codec, out)
 }
 
 func encodeQuery(req *http.Request, in any) error {

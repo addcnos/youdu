@@ -37,6 +37,35 @@ if err != nil {
 The application ID and AES key configure encryption directly. The v2
 `WithEncryptor` option has been removed.
 
+### Application access tokens
+
+Reuse one client per application. Authenticated methods fetch a token on
+first use and share a refresh across concurrent callers. The client renews
+the token 10% before its `expireIn` lifetime ends, up to ten minutes early.
+Cancelling a call stops its wait. The refresh continues while others need it.
+Use `client.GetToken(ctx)` only when you need the token outside the SDK.
+
+To share tokens between clients, implement [`youdu.TokenProvider`](token.go)
+and pass it to the constructor. This replaces both fetching and caching.
+
+```go
+shared, err := youdu.NewClient(baseURL, buin, appID, aesKey,
+    youdu.WithTokenProvider(provider),
+)
+if err != nil {
+    return err
+}
+if _, err := shared.GetToken(ctx); err != nil {
+    return err
+}
+```
+
+Both provider methods must be safe for concurrent use. Each authenticated
+attempt, including a retry after backoff, calls `Token`. Key entries by
+`TokenKey{BaseURL, Buin, AppID}`, including any proxy path. In
+`Invalidate(key, token)`, remove the entry only if the cached token still
+matches. This protects a fresh token from a late response.
+
 ### Retry behavior
 
 - Only explicitly marked queries with replayable bodies are eligible.
@@ -46,9 +75,14 @@ The application ID and AES key configure encryption directly. The v2
   responses except 501 trigger a retry after 100 ms. A valid `Retry-After`
   replaces that delay. If it exceeds one second or is invalid, the SDK returns
   the failure. Cancelling the context interrupts the wait.
+- Youdu errors `100001` and `100002` invalidate the rejected application token.
+  A safe query can fetch a replacement and retry within the same one-retry
+  limit as HTTP and transport failures. Writes return the error immediately.
+  The next authenticated call obtains a new token.
 - `WithRetryPolicy` replaces the decision for eligible failures. The policy gets
-  the API path (e.g. `/cgi/user/get`), the completed attempt number (1), and
-  either an HTTP status or a transport error with status 0.
+  the API path (e.g. `/cgi/user/get`), the completed attempt number (1),
+  the HTTP status (0 for transport errors), and an error. The error is nil
+  for HTTP failures and a redacted `*youdu.Error` for rejected tokens.
 - `WithHTTPClient` delegates all retries and redirects to your client, even
   when a policy is configured. Check its behavior before using it for writes.
   A standalone `NewRetryableHTTPClient()` may replay writes.

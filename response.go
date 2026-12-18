@@ -41,61 +41,48 @@ func withResponseBodyDecrypt() responseOption {
 	}
 }
 
-func (c *Client) decodeResponse(header http.Header, body io.Reader, resp any, opts ...responseOption) error {
-	opt := newResponseOptions(opts...)
-
+func (c *Client) decodeResponse(res *http.Response, out any, opt *responseOptions) error {
 	if opt.bodyDecrypt {
-		return c.decodeResponseWithBodyDecrypt(header, body, resp, opts...)
+		return c.decodeResponseWithBodyDecrypt(res, out)
+	}
+	if opt.needDecrypt {
+		return c.decodeStandard(res, out)
 	}
 
-	if !opt.needDecrypt {
-		return json.NewDecoder(body).Decode(resp)
+	// Legacy write methods also expose the status in their return value.
+	result, err := decodeEnvelope(res)
+	if r, ok := out.(*Response); ok && result.Code != nil {
+		r.ErrCode, r.ErrMsg = *result.Code, result.Message
+		if res.Request != nil && res.Request.URL != nil {
+			r.ErrMsg = redactTokens(res.Request.URL.RawQuery, r.ErrMsg)
+		}
+		if err == nil && len(result.Encrypt) > 0 {
+			return json.Unmarshal(result.Encrypt, &r.Encrypt)
+		}
 	}
-
-	return c.decodeResponseWithDecrypt(body, resp, opts...)
+	return err
 }
 
-func (c *Client) decodeResponseWithDecrypt(body io.Reader, resp any, _ ...responseOption) error {
-	var r Response
-	if err := json.NewDecoder(body).Decode(&r); err != nil {
-		return err
-	}
-
-	if r.ErrCode != 0 {
-		return newError(r.ErrCode, r.ErrMsg)
-	}
-	if r.Encrypt == "" {
-		return newError(-1, "encrypt is empty")
-	}
-
-	data, err := c.codec.Decrypt(r.Encrypt)
-	if err != nil {
-		return err
-	}
-
-	return json.Unmarshal(data, resp)
-}
-
-func (c *Client) decodeResponseWithBodyDecrypt(
-	header http.Header,
-	body io.Reader,
-	resp any, _ ...responseOption,
-) error {
-	encryptHeader := header.Get("Encrypt")
+func (c *Client) decodeResponseWithBodyDecrypt(res *http.Response, resp any) error {
+	encryptHeader := res.Header.Get("Encrypt")
 	if encryptHeader == "" {
-		return newError(-1, "missing 'Encrypt' header")
+		// File downloads can fail with a standard JSON error instead of a file.
+		if _, err := decodeEnvelope(res); err != nil {
+			return err
+		}
+		return newProtocolError("missing 'Encrypt' header")
 	}
 
 	headerData, err := c.codec.Decrypt(encryptHeader)
 	if err != nil {
-		return newError(-1, "header decrypt failed")
+		return newProtocolError("header decrypt failed")
 	}
 
 	if err := json.Unmarshal(headerData, resp); err != nil {
-		return newError(-1, "headerData unmarshal failed")
+		return newProtocolError("headerData unmarshal failed")
 	}
 
-	bodyBytes, err := io.ReadAll(body)
+	bodyBytes, err := io.ReadAll(res.Body)
 	if err != nil {
 		return err
 	}

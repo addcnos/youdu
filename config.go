@@ -9,12 +9,13 @@ import (
 )
 
 type config struct {
-	baseURL     string
-	buin        int
-	appID       string
-	httpClient  *http.Client
-	retryPolicy RetryPolicy
-	userAgent   string
+	baseURL       string
+	buin          int
+	appID         string
+	httpClient    *http.Client
+	tokenProvider TokenProvider
+	retryPolicy   RetryPolicy
+	userAgent     string
 }
 
 func newConfig(baseURL string, buin int, appID string, opts []Option) (config, error) {

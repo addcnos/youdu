@@ -21,9 +21,9 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("code: %d, message: %s", e.Code, e.Message)
 }
 
-func newError(code int, message string) error {
+func newProtocolError(message string) error {
 	return &Error{
-		Code:    code,
+		Code:    -1,
 		Message: message,
 	}
 }
