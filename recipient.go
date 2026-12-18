@@ -14,10 +14,11 @@ const (
 )
 
 // Recipient selects application message recipients. Use [ToUser], [ToUsers],
-// [ToDepartments] or [ToAll] to build one. The zero value is invalid.
+// [ToDepartments], [ToAll] or, for mail, [ToEmails]. The zero value is invalid.
 // [MessageService.Send] checks the selection before obtaining a token.
 type Recipient struct {
 	users           string
+	emails          string
 	departments     string
 	departmentCount int
 	err             error
@@ -31,15 +32,32 @@ func ToUser(account string) Recipient {
 // ToUsers selects between 1 and 1000 accounts. Pass each account separately.
 // Empty accounts and accounts containing the "|" separator are invalid.
 func ToUsers(accounts ...string) Recipient {
+	users, err := joinAccounts(accounts)
+	return Recipient{users: users, err: err}
+}
+
+// ToEmails selects 1 to 1000 mailbox accounts for [Mail]. Pass one account
+// per argument. Use [ToUsers] instead when you have Youdu user accounts.
+// Mailbox recipients cannot be combined with departments.
+func ToEmails(emails ...string) Recipient {
+	addresses, err := joinAccounts(emails)
+	return Recipient{emails: addresses, err: err}
+}
+
+func joinAccounts(accounts []string) (string, error) {
 	if len(accounts) == 0 || len(accounts) > maxUsers {
-		return Recipient{err: errors.New("youdu: expected 1 to 1000 user accounts")}
+		return "", errors.New("youdu: expected 1 to 1000 recipient accounts")
 	}
 	for _, account := range accounts {
-		if strings.TrimSpace(account) == "" || strings.Contains(account, "|") || !utf8.ValidString(account) {
-			return Recipient{err: errors.New("youdu: invalid recipient account")}
+		if !validAccount(account) {
+			return "", errors.New("youdu: invalid recipient account")
 		}
 	}
-	return Recipient{users: strings.Join(accounts, "|")}
+	return strings.Join(accounts, "|"), nil
+}
+
+func validAccount(account string) bool {
+	return strings.TrimSpace(account) != "" && !strings.Contains(account, "|") && utf8.ValidString(account)
 }
 
 // ToDepartments selects between 1 and 100 departments by positive ID.
@@ -50,13 +68,16 @@ func ToDepartments(ids ...int) Recipient {
 
 // WithDepartments returns a new selection with the given departments added.
 // Each call must add at least one positive ID. The combined limit is 100.
-// Adding departments to [ToAll] makes the selection invalid.
+// Adding departments to [ToAll] or [ToEmails] makes the selection invalid.
 func (r Recipient) WithDepartments(ids ...int) Recipient {
 	if r.err != nil {
 		return r
 	}
 	if r.departments == allDepartments {
 		return Recipient{err: errors.New("youdu: cannot combine ToAll with departments")}
+	}
+	if r.emails != "" {
+		return Recipient{err: errors.New("youdu: cannot combine mailbox accounts with departments")}
 	}
 	if len(ids) == 0 || len(ids) > maxDepartments-r.departmentCount {
 		return Recipient{err: errors.New("youdu: expected 1 to 100 departments")}
@@ -86,7 +107,7 @@ func (r Recipient) validate() error {
 	if r.err != nil {
 		return r.err
 	}
-	if r.users == "" && r.departments == "" {
+	if r.users == "" && r.departments == "" && r.emails == "" {
 		return errors.New("youdu: missing message recipient")
 	}
 	return nil

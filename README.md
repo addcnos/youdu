@@ -58,6 +58,12 @@ Use the same method with `youdu.Image(mediaID)`, `youdu.File(mediaID)`,
 Images and files require an existing media ID. News and external link messages
 each accept one to five items.
 
+For notifications, use `youdu.System(notice)`, `youdu.SMS(from, content)`
+or `youdu.Mail(notice)`. Create separate clients with the credentials for
+system messages and enterprise mail. SMS forwards replies received by a
+gateway. Mail accepts Youdu users or up to 1,000 mailbox accounts via
+`youdu.ToEmails(addresses...)`.
+
 `Messages.Send` returns only an error. Check for `*youdu.Error` with
 `errors.As` to inspect a business failure. If the connection drops, check
 delivery before resending. See the [application message guide](docs/enterprise_application/enterpriseMessage.md#应用消息)

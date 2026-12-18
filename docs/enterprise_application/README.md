@@ -2,7 +2,7 @@
 
 ## 企业应用
 
-参考 [有度即时通讯服务端 API 文档 --企业应用](https://youdu.im/doc/api/c01_00003.html)
+参考[有度服务端 API · 发送应用消息](https://youdu.cn/doc#41-137)
 
 - [应用消息](./enterpriseMessage.md#应用消息) 
     - [文本消息](./enterpriseMessage.md#文本消息)

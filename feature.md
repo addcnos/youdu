@@ -15,9 +15,9 @@
 - [x] [图文消息](docs/enterprise_application/enterpriseMessage.md#图文消息) `client.Messages.Send(ctx, to, youdu.News(articles...))`
 - [x] [隐式链接](docs/enterprise_application/enterpriseMessage.md#隐式链接) `client.Messages.Send(ctx, to, youdu.Link(title, url))`
 - [x] [外链消息](docs/enterprise_application/enterpriseMessage.md#外链消息) `client.Messages.Send(ctx, to, youdu.ExternalLinks(links...))`
-- [x] 系统消息 `message.go@SendSysMessage`
-- [ ] 短信消息
-- [ ] 邮件消息
+- [x] [系统消息](docs/enterprise_application/enterpriseMessage.md#系统消息) `client.Messages.Send(ctx, to, youdu.System(notice))`
+- [x] [短信消息](docs/enterprise_application/enterpriseMessage.md#短信消息) `client.Messages.Send(ctx, to, youdu.SMS(from, content))`
+- [x] [邮件消息](docs/enterprise_application/enterpriseMessage.md#邮件消息) `client.Messages.Send(ctx, youdu.ToEmails(address), youdu.Mail(notice))`
 
 ### 设置角标
 

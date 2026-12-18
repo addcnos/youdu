@@ -12,6 +12,8 @@ const (
 	MsgTypeVoice  MsgType = "voice"
 	MsgTypeVideo  MsgType = "video"
 	MsgTypeSysMsg MsgType = "sysMsg"
+	MsgTypeSMS    MsgType = "sms"
+	MsgTypeMail   MsgType = "mail"
 )
 
 type MessageText TextContent
@@ -24,28 +26,6 @@ type MessageFile struct {
 	MediaID string `json:"media_id"`
 	Name    string `json:"name"`
 	Size    int64  `json:"size"`
-}
-
-type MessageLink struct {
-	Title  string `json:"title"`
-	URL    string `json:"url"`
-	Action int    `json:"action,omitempty"`
-}
-
-type MessageSysMessageToAll struct {
-	OnliyOnline bool `json:"onliyOnline"`
-}
-
-//nolint:modernize // Keep both text and link objects in the legacy JSON payload.
-type MessageSysMessageSysMsgMsg struct {
-	Text MessageText `json:"text,omitempty"`
-	Link MessageLink `json:"link,omitempty"`
-}
-
-type MessageSysMessageSysMsg struct {
-	Title       string                       `json:"title"`
-	PopDuration int                          `json:"popDuration,omitempty"`
-	Msg         []MessageSysMessageSysMsgMsg `json:"msg"`
 }
 
 type MessagePopWindow struct {
