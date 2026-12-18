@@ -25,7 +25,7 @@
 
 ## 单点登录
 
-- [x] 单点登录 `identity.go@Identify`
+- [x] [验证身份](docs/sso/README.md) `client.SSO.Identify(ctx, token, opts...)`
 
 ## 会话管理
 
