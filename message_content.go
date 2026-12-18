@@ -9,6 +9,13 @@ type AppMessage interface {
 	appMessage()
 }
 
+// SessionMessage is content accepted by [SessionService.Send]. Use [Text],
+// [Image], [SessionFile], [Voice] or [Video]. Text and images can also be
+// sent with [MessageService.Send].
+type SessionMessage interface {
+	sessionMessage()
+}
+
 // TextContent holds the text of a message, including any emoji and line breaks.
 type TextContent struct {
 	Content string `json:"content"`
@@ -16,9 +23,11 @@ type TextContent struct {
 
 func (TextContent) appMessage() {}
 
+func (TextContent) sessionMessage() {}
+
 // Text creates a message from non-blank UTF-8 text. The SDK sends the text
-// unchanged. Youdu documents a limit of 600 characters and truncates longer
-// messages on the server.
+// unchanged. For application messages, Youdu documents a limit of 600
+// characters and truncates longer messages on the server.
 func Text(content string) TextContent {
 	return TextContent{Content: content}
 }
@@ -29,6 +38,8 @@ type ImageContent struct {
 }
 
 func (ImageContent) appMessage() {}
+
+func (ImageContent) sessionMessage() {}
 
 // Image creates a message from the media ID returned by an image upload.
 func Image(mediaID string) ImageContent {
@@ -45,6 +56,45 @@ func (FileContent) appMessage() {}
 // File creates a message from the media ID returned by a file upload.
 func File(mediaID string) FileContent {
 	return FileContent{MediaID: mediaID}
+}
+
+// SessionFileContent references an uploaded file in a conversation.
+type SessionFileContent struct {
+	MediaID string `json:"media_id"`
+	Name    string `json:"name"`
+	Size    int64  `json:"size"` // File size in bytes, including zero for an empty file.
+}
+
+func (SessionFileContent) sessionMessage() {}
+
+// SessionFile creates a file message with its display name and size in bytes.
+// For an application message, use [File].
+func SessionFile(mediaID, name string, size int64) SessionFileContent {
+	return SessionFileContent{MediaID: mediaID, Name: name, Size: size}
+}
+
+// VoiceContent references a voice recording in a conversation.
+type VoiceContent struct {
+	MediaID string `json:"media_id"`
+}
+
+func (VoiceContent) sessionMessage() {}
+
+// Voice creates a voice message from an uploaded recording's media ID.
+func Voice(mediaID string) VoiceContent {
+	return VoiceContent{MediaID: mediaID}
+}
+
+// VideoContent references a video in a conversation.
+type VideoContent struct {
+	MediaID string `json:"media_id"`
+}
+
+func (VideoContent) sessionMessage() {}
+
+// Video creates a video message from an uploaded video's media ID.
+func Video(mediaID string) VideoContent {
+	return VideoContent{MediaID: mediaID}
 }
 
 // LinkContent is a titled link. By default the Youdu client opens URL directly.

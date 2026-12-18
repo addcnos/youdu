@@ -1,104 +1,75 @@
 [查看所有](./README.md)
 
-### 发送消息
+## 发送消息
 
-参考 [有度即时通讯服务端 API 文档 -- 会话消息 -- 发送消息](https://youdu.im/doc/api/c01_00009.html)
+使用 [v3 客户端](../../README.md#v3-client-in-development)的 `client.Sessions.Send(ctx, sender, to, body, opts...)`。
+`sender` 是发送者的有度账号。每次选择一个目标，五类消息都适用于单聊和多人会话。
 
-#### 消息类型
-会话消息共有以下分类
-1. [文本消息](#文本消息)  `session.TextMessage`
-2. [图片消息](#图片消息)  `message.ImageMessage`
-3. [文件消息](#文件消息)  `message.FileMessage `
-4. [语音消息](#语音消息)  `message.VoiceMessage`
-5. [视频消息](#视频消息)  `message.VideoMessage`
+| 发送目标 | 写法 | 请求中的目标字段 |
+| --- | --- | --- |
+| 单个成员 | `youdu.Direct("10002")` | `receiver` |
+| 已有的多人会话 | `youdu.InSession(session.ID)` | `sessionId` |
 
-#### 发送消息
+单聊直接发送。多人会话的 `session.ID` 来自[创建或查询会话](../session_manage/README.md)的结果。
+下面每段示例可单独使用，`imageID`、`fileID`、`voiceID` 和 `videoID` 都是已上传素材的 ID。
 
-消息的发送很简单，只需完成先创建消息对象，就可以调用方法进行发送
+### 文本消息
+
 ```go
-import 	"github.com/addcnos/youdu/session"
-// 发送
-yd.Session().Send(msg session.Message)
+return client.Sessions.Send(ctx, "10001", youdu.Direct("10002"), youdu.Text("你好 👋"))
 ```
 
-##### 文本消息
+### 图片消息
 
 ```go
-import "github.com/addcnos/youdu/session"
-
-TextMessage := &session.TextMessage{
-    SessionId: "sessionId",//发送给多人会话时填写
-    Receiver:  "user1",//发送给单人会话时填写
-    Sender:    "sender",//消息发送者账号
-    MsgType:   session.MsgTypeText
-    Text: &session.TextItem{
-        Content: "content",//消息内容，支持表情
-    },
-}
-yd.Session().Send(TextMessage)
+return client.Sessions.Send(ctx, "10001", youdu.InSession(session.ID), youdu.Image(imageID))
 ```
-#####  图片消息
+
+### 文件消息
+
+会话文件需要传入素材 ID、文件名和实际字节数。大小使用 `int64`，不能为负数，0 会原样发送。
+应用消息仍使用 `youdu.File(fileID)`。
 
 ```go
-import "github.com/addcnos/youdu/session"
-imageMessage:= &session.ImageMessage{
-    SessionId: "sessionId",//发送给多人会话时填写
-    Receiver:  "user1",//发送给单人会话时填写
-    Sender:    "sender",//消息发送者账号
-    MsgType:   session.MsgTypeImage,
-    Image: &session.MediaItem{
-        MediaId: "mediaId",//图片素材文件id。通过上传素材文件接口获取
-    },
+file := youdu.SessionFile(fileID, "会议记录.pdf", 123456)
+return client.Sessions.Send(ctx, "10001", youdu.InSession(session.ID), file)
+```
 
-}
-yd.Session().Send(imageMessage)
-``` 
-#####  文件消息
+### 语音消息
 
 ```go
-import "github.com/addcnos/youdu/session"
-fileMessage:= &session.FileMessage{
-    SessionId: "sessionId",//发送给多人会话时填写
-    Receiver:  "user1",//发送给单人会话时填写
-    Sender:    "sender",//消息发送者账号
-    MsgType:   session.MsgTypeFile,
-    File: &session.MediaItem{
-        MediaId: "mediaId",//素材文件id。通过上传素材文件接口获取
-    },
+return client.Sessions.Send(ctx, "10001", youdu.Direct("10002"), youdu.Voice(voiceID))
+```
 
-}
-yd.Session().Send(fileMessage)
-``` 
-#####  语音消息
+### 视频消息
+
+可以在末尾传入仅对这次发送生效的请求选项。
 
 ```go
-import "github.com/addcnos/youdu/session"
-voiceMessage:= &session.VoiceMessage{
-    SessionId: "sessionId",//发送给多人会话时填写
-    Receiver:  "user1",//发送给单人会话时填写
-    Sender:    "sender",//消息发送者账号
-    MsgType:   session.MsgTypeVoice,
-    Voice: &session.MediaItem{
-        MediaId: "mediaId",//素材文件id。通过上传素材文件接口获取
-    },
+return client.Sessions.Send(ctx, "10001", youdu.InSession(session.ID), youdu.Video(videoID),
+    youdu.WithRequestHeader("X-Request-ID", "session-video-1"),
+)
+```
 
-}
-yd.Session().Send(voiceMessage)
-``` 
+### 校验与错误处理
 
-#####  视频消息
+- 发送者和单聊接收者各填一个账号。空目标、空白文本、无效素材 ID 等会在获取应用 Token 前被拒绝。
+- 方法只返回 `error`。遇到 HTTP 状态错误或有度业务错误，可用 `errors.As` 匹配 `*youdu.Error`。接收者不存在时，服务端会返回失败。
+- SDK 不会自动重发。连接中断时，服务端可能已经收到消息，请先核实投递结果。通过 `WithHTTPClient` 注入的客户端自行控制重试和重定向。
+- [服务端文档](https://youdu.cn/doc#41-143)的概述还提到外链和图文，但未给出会话发送结构。当前仅支持上面的五类内容。
 
-```go
-import "github.com/addcnos/youdu/session"
-videoMessage:= &session.VideoMessage{
-    SessionId: "sessionId",//发送给多人会话时填写
-    Receiver:  "user1",//发送给单人会话时填写
-    Sender:    "sender",//消息发送者账号
-    MsgType:   session.MsgTypeVideo,
-    Video: &session.MediaItem{
-        MediaId: "mediaId",//素材文件id。通过上传素材文件接口获取
-    },
+### 从旧接口迁移
 
-}
-yd.Session().Send(videoMessage)
-``` 
+将 `Client.SendSessionMessage` 和各类专用发送方法改为 `client.Sessions.Send`。
+旧的 `InterfaceSessionMessageRequest`、`SessionMessageResponse` 和下表中的请求类型已移除。
+将 `Sender` 作为单独参数传入，用 `Direct` 或 `InSession` 选择目标。SDK 根据内容设置 `msgType`。
+
+| 旧方法及请求类型 | 新的消息内容 |
+| --- | --- |
+| `SendTextSessionMessage`、`TextSessionMessageRequest` | `youdu.Text(content)` |
+| `SendImageSessionMessage`、`ImageSessionMessageRequest` | `youdu.Image(imageID)` |
+| `SendFileSessionMessage`、`FileSessionMessageRequest` | `youdu.SessionFile(fileID, name, size)` |
+| `SendVoiceSessionMessage`、`VoiceSessionMessageRequest` | `youdu.Voice(voiceID)` |
+| `SendVideoSessionMessage`、`VideoSessionMessageRequest` | `youdu.Video(videoID)` |
+
+自定义 `SessionService` 的实现和测试替身需要补齐 `Send`。原有 `Create`、`Get` 和 `Update` 的签名保持不变。
