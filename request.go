@@ -10,17 +10,15 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+
+	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
 var ErrUnexpectedResponseCode = errors.New("youdu sdk: unexpected response code")
 
 type requestType string
 
-type NormalRequest struct {
-	Buin    int    `json:"buin"`
-	AppID   string `json:"appId"`
-	Encrypt string `json:"encrypt"`
-}
+type NormalRequest protocol.Request
 
 type SpecialRequest struct {
 	AppID      string `json:"app_Id"`
@@ -143,26 +141,23 @@ func (c *Client) newRequest(
 		return nil, err
 	}
 
-	// access_token
-	if opt.needAccessToken {
-		token, err := c.GetToken(ctx)
-		if err != nil {
-			return nil, err
-		}
-		opt.params.Add("accessToken", token)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, method, urlPath+"?"+opt.params.Encode(), bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, urlPath, bodyReader)
 	if err != nil {
 		return nil, err
 	}
 
+	req.URL.RawQuery = opt.params.Encode()
+	if opt.needAccessToken {
+		if err := c.authorize(req); err != nil {
+			return nil, err
+		}
+	}
 	req.Header.Set("User-Agent", c.config.userAgent)
 	if opt.contentType != "" {
 		req.Header.Set("Content-Type", opt.contentType)
 	}
 
-	return &legacyRequest{Request: req, op: operation{method: method, path: path}}, nil
+	return &legacyRequest{Request: req, op: operation{method: method, path: path, accessToken: opt.needAccessToken}}, nil
 }
 
 func (c *Client) encodeRequestBody(opt *requestOptions) (io.Reader, error) {
@@ -174,27 +169,26 @@ func (c *Client) encodeRequestBody(opt *requestOptions) (io.Reader, error) {
 		return opt.bodyReader(opt.body)
 	}
 
-	reqBytes, err := json.Marshal(opt.body)
-	if err != nil {
-		return nil, err
-	}
-
-	cipherText, err := c.codec.Encrypt(reqBytes)
-	if err != nil {
-		return nil, err
-	}
-
 	switch opt.requestType {
+	case NormalRequestType:
+		data, err := protocol.Encode(c.codec, c.config.buin, c.config.appID, opt.body)
+		if err != nil {
+			return nil, err
+		}
+		opt.contentType = "application/json"
+		return bytes.NewReader(data), nil
 	case SpecialRequestType:
+		reqBytes, err := json.Marshal(opt.body)
+		if err != nil {
+			return nil, err
+		}
+		cipherText, err := c.codec.Encrypt(reqBytes)
+		if err != nil {
+			return nil, err
+		}
 		return opt.bodyReader(SpecialRequest{
 			AppID:      c.config.appID,
 			MsgEncrypt: cipherText,
-		})
-	case NormalRequestType:
-		return opt.bodyReader(NormalRequest{
-			Buin:    c.config.buin,
-			AppID:   c.config.appID,
-			Encrypt: cipherText,
 		})
 	case uploadRequestType:
 		bodyReader, err := c.uploadRequestBody(opt)
@@ -270,15 +264,19 @@ func (c *Client) uploadRequestBody(opt *requestOptions) (any, error) {
 }
 
 func (c *Client) sendRequest(req *legacyRequest, resp any, opts ...responseOption) error {
-	res, err := c.send(req.Request, req.op)
-	if err != nil {
-		return requestError(req.URL.RawQuery, err)
+	opt := newResponseOptions(opts...)
+	req.op.decode = func(res *http.Response, out any) error {
+		if res.StatusCode != http.StatusOK {
+			return ErrUnexpectedResponseCode
+		}
+		return c.decodeResponse(res, out, opt)
 	}
-	defer res.Body.Close() //nolint:errcheck // Preserve the response status or decoding error.
-
-	if res.StatusCode != http.StatusOK {
+	err := requestError(req.URL.RawQuery, c.send(req.Request, req.op, resp))
+	if e, ok := err.(*Error); ok && e.Code == 0 {
 		return ErrUnexpectedResponseCode
 	}
-
-	return c.decodeResponse(res.Header, res.Body, resp, opts...)
+	if r, ok := resp.(*Response); ok {
+		r.ErrMsg = redactTokens(req.URL.RawQuery, r.ErrMsg)
+	}
+	return err
 }

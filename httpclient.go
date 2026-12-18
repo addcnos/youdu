@@ -14,6 +14,7 @@ import (
 // op is the API path without the proxy prefix or query string. attempt is
 // the number of attempts completed (currently 1). HTTP failures have a status
 // and nil err. Transport failures have status 0 and a redacted error.
+// A rejected access token has both the HTTP status and a redacted *Error.
 // A policy shared by concurrent calls must be safe for concurrent use.
 type RetryPolicy func(op string, attempt int, status int, err error) bool
 
@@ -30,49 +31,97 @@ func newDefaultHTTPClients() (*http.Client, *http.Client) {
 	return client, single
 }
 
-func (c *Client) send(req *http.Request, op operation) (*http.Response, error) {
-	if c.config.httpClient != defaultHTTPClient {
-		return c.config.httpClient.Do(req)
-	}
-
+// Transport, HTTP and application failures share one retry budget.
+func (c *Client) send(req *http.Request, op operation, out any) error {
+	client := c.config.httpClient
 	hasBody := req.Body != nil && req.Body != http.NoBody
 	getBody := req.GetBody
-	// net/http can replay a bodyless GET on a reused connection after the
-	// server has received it. Keep even empty bodies non-rewindable to leave
-	// the retry decision to the operation, independent of the HTTP method.
-	req.GetBody = nil
-	if !hasBody {
-		req.Body = io.NopCloser(http.NoBody)
+	op.replayable = op.replayable && op.path != "" && (!hasBody || getBody != nil)
+	if client == defaultHTTPClient {
+		client = singleAttemptHTTPClient
+		// Prevent net/http from replaying even an empty GET on a reused
+		// connection. Only this layer can decide whether a replay is safe.
+		req.GetBody = nil
+		if !hasBody {
+			req.Body = io.NopCloser(http.NoBody)
+		}
+	} else {
+		op.replayable = false
 	}
-	resp, err := singleAttemptHTTPClient.Do(req)
-	if !op.replayable || op.path == "" || (hasBody && getBody == nil) || !c.shouldRetry(req, op, resp, err) {
-		return resp, err
+	if op.decode == nil {
+		op.decode = c.decodeStandard
 	}
-
-	wait, ok := retryDelay(resp)
-	if !ok {
-		return resp, err
-	}
-	if resp != nil {
-		_ = resp.Body.Close()
+	delay, err := c.attempt(client, req, op, out)
+	if delay == nil {
+		return err
 	}
 	ctx := req.Context()
 	select {
 	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-time.After(wait):
+		return ctx.Err()
+	case <-time.After(*delay):
 	}
-	retry := req.Clone(ctx)
+	next := req.Clone(ctx)
+	// Another call may have replaced the token even during an HTTP backoff.
+	if op.accessToken {
+		if err := c.authorize(next); err != nil {
+			return err
+		}
+	}
 	if hasBody {
-		retry.Body, err = getBody()
+		next.Body, err = getBody()
 		if err != nil {
+			return requestError(next.URL.RawQuery, err)
+		}
+		if next.Body == nil {
+			return errors.New("youdu: missing retry body")
+		}
+	}
+	op.replayable = false
+	_, err = c.attempt(client, next, op, out)
+	return requestError(next.URL.RawQuery, err)
+}
+
+func (c *Client) attempt(client *http.Client, req *http.Request, op operation, out any) (*time.Duration, error) {
+	resp, err := client.Do(req)
+	if err != nil {
+		return c.planRetry(req, op, nil, err), err
+	}
+	defer resp.Body.Close() //nolint:errcheck // Preserve the status or decoding error.
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return c.planRetry(req, op, resp, nil), &Error{HTTPStatus: resp.StatusCode, Message: http.StatusText(resp.StatusCode)}
+	}
+	err = op.decode(resp, out)
+	// An injected HTTP client may follow a redirect and change credentials.
+	// Redact both URLs, but only invalidate a token that reached the final URL.
+	if final := resp.Request; final != nil && final.URL != nil && final.URL.RawQuery != req.URL.RawQuery {
+		err = requestError(final.URL.RawQuery, err)
+		if final.URL.Query().Get("accessToken") != req.URL.Query().Get("accessToken") {
 			return nil, err
 		}
-		if retry.Body == nil {
-			return nil, errors.New("youdu: missing retry body")
+	}
+	const (
+		tokenNotFound = 100001
+		tokenExpired  = 100002
+	)
+	if apiErr, ok := err.(*Error); ok && op.accessToken && (apiErr.Code == tokenNotFound || apiErr.Code == tokenExpired) {
+		if used := req.URL.Query().Get("accessToken"); used != "" {
+			c.config.tokenProvider.Invalidate(c.tokenKey(), used)
+			return c.planRetry(req, op, resp, apiErr), err
 		}
 	}
-	return singleAttemptHTTPClient.Do(retry)
+	return nil, err
+}
+
+func (c *Client) planRetry(req *http.Request, op operation, resp *http.Response, err error) *time.Duration {
+	if !op.replayable || req.Context().Err() != nil || !c.shouldRetry(req, op, resp, err) {
+		return nil
+	}
+	wait, ok := retryDelay(resp)
+	if !ok {
+		return nil
+	}
+	return &wait
 }
 
 // Respect Retry-After without sleeping beyond the SDK budget or retrying
@@ -108,14 +157,18 @@ func retryDelay(resp *http.Response) (time.Duration, bool) {
 }
 
 func (c *Client) shouldRetry(req *http.Request, op operation, resp *http.Response, err error) bool {
-	if req.Context().Err() != nil || (resp != nil && resp.StatusCode < http.StatusBadRequest) {
-		return false
+	var status int
+	if resp != nil {
+		status = resp.StatusCode
+		if err == nil && status < http.StatusBadRequest {
+			return false
+		}
 	}
 	if policy := c.config.retryPolicy; policy != nil {
-		if err != nil {
-			return policy(op.path, 1, 0, requestError(req.URL.RawQuery, err))
-		}
-		return policy(op.path, 1, resp.StatusCode, nil)
+		return policy(op.path, 1, status, requestError(req.URL.RawQuery, err))
+	}
+	if resp != nil && err != nil {
+		return true
 	}
 	// retryablehttp treats even nonstandard codes above 599 as server errors.
 	const maxServerError = 599

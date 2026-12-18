@@ -2,6 +2,7 @@
 
 ## 客户端
 
+- [x] [应用凭证](README.md#application-access-tokens) 按有效期缓存、合并并发刷新，支持 `WithTokenProvider` 接入共享缓存
 - [x] [按操作控制重试](README.md#retry-behavior) `WithRetryPolicy`，默认仅对明确可重放的查询重试一次
 
 ## 企业应用

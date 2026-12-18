@@ -8,7 +8,6 @@ type Client struct {
 
 	config config
 	codec  *crypto.Codec
-	token  *token
 }
 
 // NewClient validates the application settings without contacting the server.
@@ -29,6 +28,9 @@ func NewClient(baseURL string, buin int, appID, aesKey string, opts ...Option) (
 		return nil, err
 	}
 	c := &Client{config: cfg, codec: codec}
+	if c.config.tokenProvider == nil {
+		c.config.tokenProvider = &cachedTokenProvider{client: c}
+	}
 	c.SSO = &ssoService{client: c}
 	return c, nil
 }

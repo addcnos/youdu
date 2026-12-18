@@ -33,6 +33,20 @@ func WithHTTPClient(client *http.Client) Option {
 	})
 }
 
+// WithTokenProvider makes [Client.GetToken] and authenticated requests use
+// provider in place of the client's built-in token cache and refresh logic.
+// Pass the same [TokenProvider] to multiple clients to share tokens by
+// [TokenKey]. A nil provider causes [NewClient] to return an error.
+func WithTokenProvider(provider TokenProvider) Option {
+	return optionFunc(func(cfg *config) error {
+		if provider == nil {
+			return errors.New("youdu: nil token provider")
+		}
+		cfg.tokenProvider = provider
+		return nil
+	})
+}
+
 // WithRetryPolicy replaces the default decision for safe queries. It cannot
 // enable retries for writes or add retries to a client set by [WithHTTPClient].
 // Return false from policy to disable retries.

@@ -18,12 +18,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const retryToken = "sample+&/ token"
+
 func retryClient(t *testing.T, baseURL string, opts ...Option) *Client {
 	t.Helper()
 	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	opts = append(opts, WithTokenProvider(testProvider{
+		token: func(context.Context, TokenKey) (string, error) { return retryToken, nil },
+	}))
 	c, err := NewClient(baseURL, 123, "test-app", key, opts...)
 	require.NoError(t, err)
-	c.token = &token{Token: "sample+&/ token", Expired: time.Now().Add(time.Hour)}
 	return c
 }
 
@@ -109,7 +113,7 @@ func testRetryBudget(t *testing.T) {
 				opts = append(opts, WithHTTPClient(server.Client()))
 			}
 			c := retryClient(t, server.URL+"/proxy", opts...)
-			err := c.do(t.Context(), op, url.Values{"accessToken": {c.token.Token}}, nil)
+			err := c.do(t.Context(), op, url.Values{"accessToken": {retryToken}}, nil)
 			var apiErr *Error
 			require.ErrorAs(t, err, &apiErr)
 			assert.Equal(t, tc.status, apiErr.HTTPStatus)
@@ -229,7 +233,7 @@ func testRetryTransport(t *testing.T) {
 		assert.False(t, strings.Contains(err.Error(), "accessToken"))
 		return true
 	}))
-	err := c.do(t.Context(), retryQuery(), url.Values{"accessToken": {c.token.Token}}, nil)
+	err := c.do(t.Context(), retryQuery(), url.Values{"accessToken": {retryToken}}, nil)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, calls.Load())
 	assert.Equal(t, 1, decisions)

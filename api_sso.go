@@ -1,7 +1,6 @@
 package youdu
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
 // SSOService verifies identities supplied by the Youdu client.
@@ -62,8 +63,8 @@ func decodeIdentity(resp *http.Response, out any) error {
 	var code *int
 	var message string
 	var userInfo json.RawMessage
-	status := ssoFields{"code": &code, "message": &message}
-	result := ssoFields{"status": &status, "userInfo": &userInfo}
+	status := protocol.Fields{"code": &code, "message": &message}
+	result := protocol.Fields{"status": &status, "userInfo": &userInfo}
 	if err := json.Unmarshal(data, &result); err != nil {
 		return err
 	}
@@ -74,7 +75,7 @@ func decodeIdentity(resp *http.Response, out any) error {
 		return &Error{Code: *code, Message: message, HTTPStatus: resp.StatusCode}
 	}
 	var account string
-	if err := json.Unmarshal(userInfo, &ssoFields{"account": &account}); err != nil {
+	if err := json.Unmarshal(userInfo, &protocol.Fields{"account": &account}); err != nil {
 		return err
 	}
 	// encoding/json maps malformed UTF-8 and unpaired surrogates to U+FFFD.
@@ -83,38 +84,4 @@ func decodeIdentity(resp *http.Response, out any) error {
 		return errors.New("youdu: invalid identity account")
 	}
 	return json.Unmarshal(userInfo, out)
-}
-
-// encoding/json normally merges duplicate fields and matches names without
-// regard to case. Neither may override an authentication result or account.
-type ssoFields map[string]any
-
-func (fields ssoFields) UnmarshalJSON(data []byte) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
-		return errors.New("youdu: expected identity object")
-	}
-	for dec.More() {
-		token, err := dec.Token()
-		if err != nil {
-			return err
-		}
-		key := token.(string)
-		var skip json.RawMessage
-		var dst any = &skip
-		for name, target := range fields {
-			if !strings.EqualFold(key, name) {
-				continue
-			}
-			if key != name || target == nil {
-				return errors.New("youdu: ambiguous identity field")
-			}
-			dst, fields[name] = target, nil
-			break
-		}
-		if err := dec.Decode(dst); err != nil {
-			return err
-		}
-	}
-	return nil
 }
