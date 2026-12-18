@@ -220,7 +220,7 @@ func testInvalidUserQuery(t *testing.T) {
 	var calls atomic.Int32
 	c := newMessageClient(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls.Add(1) }),
 		youdu.WithTokenProvider(provider))
-	for _, id := range []string{"", " ", "\xff", "one|two"} {
+	for _, id := range []string{"", " ", "\xff", "one|two", "a\ufffd", strings.Repeat("a", 65)} {
 		user, err := c.Users.Get(t.Context(), id)
 		require.Error(t, err)
 		assert.Nil(t, user)

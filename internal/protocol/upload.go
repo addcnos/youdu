@@ -21,13 +21,17 @@ type FileInfo struct {
 }
 
 func (f *FileInfo) UnmarshalJSON(data []byte) error {
+	return f.decode(data, MediaFile)
+}
+
+func (f *FileInfo) decode(data []byte, kind FileKind) error {
 	var name string
 	var size *int64
 	fields := Fields{"name": &name, "size": &size}
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	if strings.TrimSpace(name) == "" || size == nil || *size < 0 {
+	if (kind != AvatarFile && strings.TrimSpace(name) == "") || size == nil || *size < 0 {
 		return errors.New("youdu: invalid file metadata")
 	}
 	*f = FileInfo{Name: name, Size: *size}
@@ -81,20 +85,27 @@ func EncodeUpload(req *http.Request, codec *crypto.Codec, buin int, appID, kind,
 	if err != nil {
 		return err
 	}
+	return encodeFile(req, codec, data, map[string]string{
+		"buin": strconv.Itoa(buin), "appId": appID, "encrypt": meta,
+	})
+}
+
+// EncodeAvatar sends only the encrypted file. The account is in the URL.
+func EncodeAvatar(req *http.Request, codec *crypto.Codec, data []byte) error {
+	return encodeFile(req, codec, data, nil)
+}
+
+func encodeFile(req *http.Request, codec *crypto.Codec, data []byte, fields map[string]string) error {
 	file, err := codec.Encrypt(data)
 	if err != nil {
 		return err
 	}
 	var buf bytes.Buffer
 	form := multipart.NewWriter(&buf)
-	if err := form.WriteField("buin", strconv.Itoa(buin)); err != nil {
-		return err
-	}
-	if err := form.WriteField("appId", appID); err != nil {
-		return err
-	}
-	if err := form.WriteField("encrypt", meta); err != nil {
-		return err
+	for key, value := range fields {
+		if err := form.WriteField(key, value); err != nil {
+			return err
+		}
 	}
 	if _, err := form.CreateFormFile("file", "file"); err != nil {
 		return err

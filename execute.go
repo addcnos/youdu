@@ -145,6 +145,7 @@ func readEnvelope(body io.Reader, status int) (protocol.Response, error) {
 type download struct {
 	ctx  context.Context
 	dst  io.Writer
+	kind protocol.FileKind
 	info protocol.FileInfo
 }
 
@@ -168,7 +169,7 @@ func (c *Client) decodeDownload(resp *http.Response, out any) error {
 	if !ok {
 		return errors.New("youdu: expected file destination")
 	}
-	info, err := protocol.DecodeFile(resp.Header, resp.Body, file, c.config.fileLimit, c.codec)
+	info, err := protocol.DecodeFile(resp.Header, resp.Body, file, c.config.fileLimit, c.codec, file.kind)
 	file.info = info
 	return err
 }

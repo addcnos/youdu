@@ -3,7 +3,6 @@ package protocol
 import (
 	"archive/zip"
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,10 +11,20 @@ import (
 	"github.com/addcnos/youdu/v3/internal/crypto"
 )
 
+// FileKind determines whether the encrypted header must include a file name.
+type FileKind int
+
+const (
+	MediaFile FileKind = iota
+	AvatarFile
+)
+
 // DecodeFile validates the encrypted metadata and body before the first
 // write. It leaves ownership of the response and destination to the caller.
-func DecodeFile(header http.Header, body io.Reader, dst io.Writer, limit int64, codec *crypto.Codec) (FileInfo, error) {
-	info, err := fileMetadata(header, limit, codec)
+func DecodeFile(
+	header http.Header, body io.Reader, dst io.Writer, limit int64, codec *crypto.Codec, kind FileKind,
+) (FileInfo, error) {
+	info, err := fileMetadata(header, limit, codec, kind)
 	if err != nil {
 		return FileInfo{}, err
 	}
@@ -58,7 +67,7 @@ func writeFile(dst io.Writer, data []byte) error {
 	return nil
 }
 
-func fileMetadata(header http.Header, limit int64, codec *crypto.Codec) (FileInfo, error) {
+func fileMetadata(header http.Header, limit int64, codec *crypto.Codec, kind FileKind) (FileInfo, error) {
 	const maxHeaderSize = 64 << 10
 	values := header.Values("Encrypt")
 	if len(values) != 1 || len(values[0]) > maxHeaderSize {
@@ -69,7 +78,7 @@ func fileMetadata(header http.Header, limit int64, codec *crypto.Codec) (FileInf
 		return FileInfo{}, err
 	}
 	var info FileInfo
-	if err := json.Unmarshal(raw, &info); err != nil {
+	if err := info.decode(raw, kind); err != nil {
 		return FileInfo{}, err
 	}
 	if info.Size > limit {
