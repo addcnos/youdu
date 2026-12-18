@@ -15,15 +15,3 @@ const (
 	MsgTypeSMS    MsgType = "sms"
 	MsgTypeMail   MsgType = "mail"
 )
-
-type MessageText TextContent
-
-type MessageMedia struct {
-	MediaID string `json:"media_id"`
-}
-
-type MessageFile struct {
-	MediaID string `json:"media_id"`
-	Name    string `json:"name"`
-	Size    int64  `json:"size"`
-}

@@ -4,6 +4,69 @@
 
 [有度回调通用规范](https://youdu.cn/doc#41-136)定义了请求签名、加密消息和应答格式。已有 HTTP 框架时，可以直接使用 `github.com/addcnos/youdu/v3/callback`，无需创建出站客户端。
 
+### HTTP 接入
+
+每个消息型应用分别用它的企业号、应用 ID、AES 密钥和回调签名 Token 创建 `codec`。将 `callback.NewHandler(codec)` 挂到该应用对应的回调地址。下面的 `acceptText` 是业务方的接收函数，应先按应用和包 ID 去重，可靠接收后尽快返回。
+
+```go
+func textEndpoint(
+    codec *callback.Codec,
+    acceptText func(context.Context, string, string, string) error,
+) http.Handler {
+    h := callback.NewHandler(codec)
+    h.Handle(callback.KindText, func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
+        err := acceptText(ctx, ev.PackageID, ev.FromUser, ev.Application.Content)
+        if err != nil {
+            return callback.Reply{}, err
+        }
+        return callback.Success(), nil
+    })
+    return h
+}
+```
+
+使用 `context` 和 `net/http`，例如 `mux.Handle("/youdu", textEndpoint(codec, acceptText))`。接收函数在请求上下文中同步运行，可被并发调用。重复注册同一类型会替换处理函数，传 `nil` 取消注册。已经开始的处理不受影响。
+
+- 仅接受 POST，包含加密信封的完整请求体上限为 1 MiB。其他方法返回 405，超限返回 413。
+- 验签失败或外层 `toBuin`、`toApp` 不匹配时返回 403。格式错误、解密失败、密文内 AppID 不匹配、非应用消息和未知类型返回 400。已支持却未注册的类型返回 404。
+- 返回非空错误或无效应答时，服务返回 500 并隐藏内部错误。分发前或写回应答前发现请求已取消时返回 503。有效业务应答使用 HTTP 200，具体结果由 `errcode` 表示。
+
+### 应用消息
+
+[应用消息](https://youdu.cn/doc#41-138)的公共字段在 `event` 上。HTTP 处理函数直接读取 `event.Application`。自行处理请求时，先调用 `codec.Parse`，再将得到的事件传给 `callback.ParseApplication(event)`，检查返回的错误后使用消息内容。
+
+| 注册类型 | 消息字段 | 用途 |
+| --- | --- | --- |
+| `callback.KindText` | `Content` | 文本与表情 |
+| `callback.KindImage` | `MediaID` | 用 [Media.Download](../media/README.md#下载素材文件) 下载图片 |
+| `callback.KindFile` | `MediaID` | 下载文件 |
+| `callback.KindSMS` | `Content`、`Mobiles` | 按收到的号码顺序交给短信网关 |
+
+[会话审计](https://youdu.cn/doc#41-144)也有文本与文件消息。请为它单独配置应用和接收地址。应用消息必须包含包 ID、来源账号及创建时间。混入会话专属字段（如 `sessionId`、`receivers` 或 `broadcast`）的消息会被拒绝。其他扩展字段保留在 `event.Raw` 中。
+
+文本和短信正文不能全为空白。为避免将损坏的字符交给业务，正文中出现 Unicode 替换字符 U+FFFD 时也会报错。文件回调兼容官方示例中的 `" media_id"` 与字段表中的 `"media_id"`，同时出现两者会报错。
+
+### 短信发送结果
+
+短信回调应等待网关结果。下例的 `sendSMS` 由业务方提供，返回成功号码、失败号码和调用错误。用 `ev.PackageID` 关联重投，避免重复发送。号码列表会加密写回应答，`nil` 列表会编码为空数组。
+
+```go
+handler.Handle(callback.KindSMS, func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
+    msg := ev.Application
+    successful, failed, err := sendSMS(ctx, ev.PackageID, msg.Mobiles, msg.Content)
+    if err != nil {
+        return callback.Reply{}, err
+    }
+    return callback.SMSResult(successful, failed), nil
+})
+```
+
+如果不需要逐个号码回报结果，业务处理完成后可返回 `callback.Success(), nil`。不要在日志中记录手机号、短信内容或原始事件。
+
+### 从 v2 迁移
+
+原 `NewReceive`、`Receive.Decrypt`、`ReceiveRequest` 和 `ReceiveMessage` 已移除。将请求体解码到 `callback.Envelope`，结合查询参数使用下方的 `codec.Parse`，再调用 `callback.ParseApplication`。`MessageText`、`MessageMedia` 和 `MessageFile` 由 `ApplicationMessage` 统一承载。文件回调通用字段为 `MediaID`，业务若需要额外元数据，可检查 `event.Raw` 或查询素材信息。旧的 `ErrReceiveEmptyEncrypt`、`ErrReceiveEmptyData` 没有一一对应的替代值，解析失败请直接处理返回的错误。
+
 ### 解析事件
 
 应用启动时调用 `callback.New(buin, appID, aesKey, callbackToken)`，检查错误后复用返回的 `*callback.Codec`。最后一个参数使用管理后台为该应用配置的回调签名 Token。`client.GetToken` 返回的访问令牌只用于主动请求。
@@ -54,7 +117,7 @@ if err := codec.Verify(query, env); err != nil {
 return codec.Decrypt(env)
 ```
 
-`Verify` 用 `timestamp`、`nonce`、签名 Token 及密文核对 `msg_signature`，再检查 `toBuin` 与 `toApp`。三个查询参数都必须唯一。可用 `errors.Is` 区分 `callback.ErrInvalidSignature` 和 `callback.ErrWrongTarget`。`Decrypt` 检查外层目标和密文内的 AppID，单独调用无法验证发送者。旧版 `NewReceive(...).Decrypt` 的调用方可迁移到 `Parse`，并传入原始请求的查询参数。
+`Verify` 用 `timestamp`、`nonce`、签名 Token 及密文核对 `msg_signature`，再检查 `toBuin` 与 `toApp`。三个查询参数都必须唯一。可用 `errors.Is` 区分 `callback.ErrInvalidSignature` 和 `callback.ErrWrongTarget`。`Decrypt` 检查外层目标和密文内的 AppID，单独调用无法验证发送者。
 
 ### 编码应答
 

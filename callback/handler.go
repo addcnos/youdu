@@ -1,0 +1,131 @@
+package callback
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"sync"
+)
+
+// HandlerFunc runs synchronously with the HTTP request's context. It must
+// be safe for concurrent calls. Return a valid [Reply] and nil on success.
+// A non-nil error discards any reply and causes an HTTP 500 response.
+type HandlerFunc func(context.Context, *Event) (Reply, error)
+
+// Handler serves callbacks for a single application. Each request is
+// authenticated before dispatch. Registration and serving are concurrent-safe.
+type Handler struct {
+	codec  *Codec
+	mu     sync.RWMutex
+	routes map[string]HandlerFunc
+}
+
+// NewHandler binds an application message endpoint to codec. Use a separate
+// codec and endpoint for each application. POST bodies are limited to 1 MiB,
+// including the JSON envelope. A nil or uninitialized codec fails closed.
+func NewHandler(codec *Codec) *Handler {
+	return &Handler{codec: codec}
+}
+
+// Handle registers or replaces the callback for kind. Passing nil removes it.
+// Only [KindText], [KindImage], [KindFile] and [KindSMS] are dispatched.
+// A request already executing a callback continues using that function.
+func (h *Handler) Handle(kind string, fn HandlerFunc) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if fn == nil {
+		delete(h.routes, kind)
+		return
+	}
+	if h.routes == nil {
+		h.routes = make(map[string]HandlerFunc)
+	}
+	h.routes[kind] = fn
+}
+
+// ServeHTTP dispatches the validated [Event] and writes its encoded reply.
+// Youdu may redeliver notifications. Use the package ID to recognize retries
+// and acknowledge promptly after accepting the notification.
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if h == nil || h.codec == nil || h.codec.cipher == nil {
+		http.Error(w, "callback unavailable", http.StatusInternalServerError)
+		return
+	}
+	ev, status := h.readEvent(w, r)
+	if status != http.StatusOK {
+		http.Error(w, http.StatusText(status), status)
+		return
+	}
+	h.mu.RLock()
+	fn := h.routes[ev.Kind]
+	h.mu.RUnlock()
+	if fn == nil {
+		http.Error(w, "unhandled callback", http.StatusNotFound)
+		return
+	}
+	ctx := r.Context()
+	if ctx.Err() != nil {
+		http.Error(w, "callback canceled", http.StatusServiceUnavailable)
+		return
+	}
+	reply, err := fn(ctx, ev)
+	if err != nil {
+		http.Error(w, "callback failed", http.StatusInternalServerError)
+		return
+	}
+	data, err := h.codec.Encode(reply)
+	if err != nil {
+		http.Error(w, "invalid reply", http.StatusInternalServerError)
+		return
+	}
+	if ctx.Err() != nil {
+		http.Error(w, "callback canceled", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(data)
+}
+
+func (h *Handler) readEvent(w http.ResponseWriter, r *http.Request) (*Event, int) {
+	const maxBody = 1 << 20
+	if r.ContentLength > maxBody {
+		return nil, http.StatusRequestEntityTooLarge
+	}
+	// URL.Query silently discards malformed parameters, including duplicate
+	// signing fields. Reject the complete request if any parameter is invalid.
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || r.Body == nil {
+		return nil, http.StatusBadRequest
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			return nil, http.StatusRequestEntityTooLarge
+		}
+		return nil, http.StatusBadRequest
+	}
+	var env Envelope
+	if json.Unmarshal(data, &env) != nil {
+		return nil, http.StatusBadRequest
+	}
+	ev, err := h.codec.Parse(q, env)
+	if err != nil {
+		if errors.Is(err, ErrInvalidSignature) || errors.Is(err, ErrWrongTarget) {
+			return nil, http.StatusForbidden
+		}
+		return nil, http.StatusBadRequest
+	}
+	ev.Application, err = ParseApplication(ev)
+	if err != nil {
+		return nil, http.StatusBadRequest
+	}
+	return ev, http.StatusOK
+}
