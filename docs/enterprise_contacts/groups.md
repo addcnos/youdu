@@ -2,100 +2,102 @@
 
 ## 群管理
 
-详细说明：[有度官方文档](https://youdu.im/doc/api/c01_00015.html) 
+[服务端群管理文档](https://youdu.cn/doc#41-149)中的群属于企业通讯录。群 ID 使用字符串，保留前导零，和会话 ID 分开使用。下面的片段分别在已创建 `client` 和 `ctx`、返回 `error` 的函数中执行。
+
+### 查看群信息
+
+```go
+group, err := client.Groups.Get(ctx, "0012")
+if err != nil {
+    return err
+}
+fmt.Println(group.Name, len(group.Members))
+```
+
+### 群列表
+
+`List` 省略 `userId`，按服务端顺序返回所有群的摘要。列表为空时返回空切片。
+
+```go
+groups, err := client.Groups.List(ctx)
+if err != nil {
+    return err
+}
+fmt.Println(len(groups))
+```
+
+### 按用户查询群
+
+```go
+groups, err := client.Groups.ListByUser(ctx, "10001")
+if err != nil {
+    return err
+}
+fmt.Println(len(groups))
+```
+
+### 查询用户是否为群成员
+
+先检查错误。只有 `err == nil` 时，`false` 才表示该用户不在群里。
+
+```go
+belongs, err := client.Groups.IsMember(ctx, "0012", "10001")
+if err != nil {
+    return err
+}
+fmt.Println(belongs)
+```
 
 ### 创建群
 
-```go
-import "github.com/addcnos/youdu"
-
-var name string = 'group-name'  // 群名称
-groupId, err := yd.Group().Create(name)
-```
-
-### 删除群
+群名称最多 32 个字符。创建直接返回群 ID。写操作都不会由 SDK 自动重试，超时后先核对服务端状态。
 
 ```go
-import "github.com/addcnos/youdu"
-
-var groupId string = 'group-id' // 群ID
-b, err := yd.Group().Delete(groupId)
+id, err := client.Groups.Create(ctx, "研发交流")
+if err != nil {
+    return err
+}
+fmt.Println(id)
 ```
 
 ### 修改群名称
 
 ```go
-import "github.com/addcnos/youdu"
-
-var id string = 'group-id' // 群ID
-var name string = 'group-name' // 新的群名称
-b, err := yd.Group().Update(id, name)
+if err := client.Groups.Rename(ctx, "0012", "技术交流"); err != nil {
+    return err
+}
 ```
 
-### 查看群信息
+### 删除群
+
+删除整个群。即使服务端以 GET 接收，也按写操作处理。
 
 ```go
-import "github.com/addcnos/youdu"
-
-var groupId string = 'group-id' // 群ID
-group, err := yd.Group().Info(groupId)
-```
-
-### 群列表
-
-指定用户ID获取群列表： 
-
-```go
-import "github.com/addcnos/youdu"
-
-var ua string = 'a-user-id' // A用户ID
-var ub string = 'b-user-id' // B用户ID
-// 更多user id
-
-groups, err := yd.Group().List(ua, ub)
-```
-
-不指定用户ID，获取所有群列表： 
-
-```go
-import "github.com/addcnos/youdu"
-
-groups, err := yd.Group().List()
+if err := client.Groups.Delete(ctx, "0012"); err != nil {
+    return err
+}
 ```
 
 ### 添加群成员
 
+成员列表中至少提供一个账号。
+
 ```go
-import "github.com/addcnos/youdu"
-
-var groupId string = 'group-id' // 群ID
-var ua string = 'a-user-id' // A用户ID
-var ub string = 'b-user-id' // B用户ID
-// 更多user id
-
-b, err := yd.Group().AddMember(groupId, ua, ub)
+if err := client.Groups.AddMembers(ctx, "0012", []string{"10001", "10002"}); err != nil {
+    return err
+}
 ```
 
 ### 删除群成员
 
-```go
-import "github.com/addcnos/youdu"
-
-var groupId string = 'group-id' // 群ID
-var ua string = 'a-user-id' // A用户ID
-var ub string = 'b-user-id' // B用户ID
-// 更多user id
-
-b, err := yd.Group().DelMember(groupId, ua, ub)
-```
-
-### 查询用户是否为群成员
+只从指定群移除账号。
 
 ```go
-import "github.com/addcnos/youdu"
-
-var groupId string = 'group-id' // 群ID
-var userId string = 'user-id' // 用户ID
-
-b, err := yd.Group().IsMember(groupId, userId)
+if err := client.Groups.RemoveMembers(ctx, "0012", []string{"10002"}); err != nil {
+    return err
+}
 ```
+
+### 从 v2 迁移
+
+将 `GetGroupInfo`、`GetGroupList`、`IsGroupMember` 分别迁至 `Groups.Get`、`List` 或 `ListByUser`、`IsMember`。用 `Groups.Create`、`Rename`、`Delete`、`AddMembers` 和 `RemoveMembers` 替换 `CreateGroup`、`UpdateGroup`、`DeleteGroup`、`AddGroupMember` 和 `DelGroupMember`。移除旧请求和响应包装后，直接传入群 ID、群名或账号列表，用 `errors.As` 取得 `*youdu.Error`。

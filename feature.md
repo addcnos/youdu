@@ -55,11 +55,13 @@
 
 ### 部门管理
 
-- [x] 创建部门 `dept.go@CreateDept`
-- [x] 更新部门 `dept.go@UpdateDept`
-- [x] 删除部门 `dept.go@DeleteDept`
-- [x] 获取部门列表 `dept.go@GetDeptList`
-- [x] 获取部门 ID `dept.go@GetDeptAliasList` `dept.go@GetDeptId`
+- [x] [创建部门](docs/enterprise_contacts/departments.md#创建部门) `client.Departments.Create(ctx, req)`
+- [x] [更新部门](docs/enterprise_contacts/departments.md#更新部门) `client.Departments.Update(ctx, req)`
+- [x] [删除部门](docs/enterprise_contacts/departments.md#删除部门) `client.Departments.Delete(ctx, id)`
+- [x] [获取部门列表](docs/enterprise_contacts/departments.md#获取部门列表) `client.Departments.List(ctx, id)`
+- [x] [获取部门别名列表](docs/enterprise_contacts/departments.md#获取部门别名列表) `client.Departments.Aliases(ctx)`
+- [x] [按别名查询部门 ID](docs/enterprise_contacts/departments.md#按别名查询部门-id) `client.Departments.IDByAlias(ctx, alias)`
+- [x] [调整部门排序](docs/enterprise_contacts/departments.md#调整部门排序) `client.Departments.Sort(ctx, id, behindDeptID)`
 
 ### 用户管理
 
@@ -82,23 +84,24 @@
 
 ### 第三方认证
 
-- [ ] 设置认证信息
+- [x] [设置认证信息](docs/enterprise_contacts/thirdAuth.md#设置认证信息) `client.Auth.Set(ctx, req)`
 
 ### 群管理
 
-- [x] 创建群 `group.go@CreateGroup`
-- [x] 删除群 `group.go@DeleteGroup`
-- [x] 修改群名称 `group.go@UpdateGroup`
-- [x] 查看群信息 `group.go@GetGroupInfo`
-- [x] 群列表 `group.go@GetGroupList`
-- [x] 添加群成员 `group.go@AddGroupMember`
-- [x] 删除群成员 `group.go@DelGroupMember`
-- [x] 查询用户是否为群成员 `group.go@IsGroupMember`
+- [x] [创建群](docs/enterprise_contacts/groups.md#创建群) `client.Groups.Create(ctx, name)`
+- [x] [删除群](docs/enterprise_contacts/groups.md#删除群) `client.Groups.Delete(ctx, id)`
+- [x] [修改群名称](docs/enterprise_contacts/groups.md#修改群名称) `client.Groups.Rename(ctx, id, name)`
+- [x] [查看群信息](docs/enterprise_contacts/groups.md#查看群信息) `client.Groups.Get(ctx, id)`
+- [x] [群列表](docs/enterprise_contacts/groups.md#群列表) `client.Groups.List(ctx)`
+- [x] [添加群成员](docs/enterprise_contacts/groups.md#添加群成员) `client.Groups.AddMembers(ctx, id, users)`
+- [x] [删除群成员](docs/enterprise_contacts/groups.md#删除群成员) `client.Groups.RemoveMembers(ctx, id, users)`
+- [x] [查询用户是否为群成员](docs/enterprise_contacts/groups.md#查询用户是否为群成员) `client.Groups.IsMember(ctx, id, userID)`
+- [x] [按用户查询群](docs/enterprise_contacts/groups.md#按用户查询群) `client.Groups.ListByUser(ctx, userID)`
 
 ### 全量覆盖
 
-- [ ] 发起全量覆盖
-- [ ] 获取全量覆盖结果
+- [x] [发起全量覆盖](docs/enterprise_contacts/organization.md#发起全量覆盖) `client.Organization.ReplaceAll(ctx, req)`
+- [x] [获取全量覆盖结果](docs/enterprise_contacts/organization.md#获取全量覆盖结果) `client.Organization.Job(ctx, jobID)`
 - [ ] 全量覆盖完成通知
 
 ## 素材管理

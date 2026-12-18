@@ -72,6 +72,33 @@ Use `SetAvatar` to upload an `UploadFile` and `Avatar` to download into an
 `io.Writer`. Choose `youdu.AvatarLarge` or `youdu.AvatarSmall`. Both operations
 respect `WithFileLimit` and leave streams open.
 
+### Manage the enterprise directory
+
+Use `client.Departments.List(ctx, 0)` for the root and its immediate children.
+`Aliases(ctx)` lists all mappings and `IDByAlias(ctx, alias)` resolves one unescaped alias.
+See the [department guide](docs/enterprise_contacts/departments.md).
+
+`client.Departments.Create` returns the department ID. Use `Update` for partial
+changes, `Sort` to place a department after a sibling and `Delete` to remove an
+empty department. The SDK does not replay these writes.
+
+Use `client.Groups.List(ctx)` for all directory groups or `ListByUser` to filter
+by account. `Get` returns members and `IsMember` checks one account. Keep group
+IDs as strings. See the [group guide](docs/enterprise_contacts/groups.md).
+
+`client.Groups.Create` returns the new ID. Use `Rename`, `AddMembers`,
+`RemoveMembers` and `Delete` for changes. Group writes are never retried by the
+SDK, including the GET used for deletion.
+
+`client.Auth.Set` changes one account's authentication method. Configure the
+login callback before enabling third-party authentication. See the
+[authentication guide](docs/enterprise_contacts/thirdAuth.md).
+
+**Full replacement can remove users and departments.** Submit a verified
+snapshot with `client.Organization.ReplaceAll`. Save the job ID and query
+`client.Organization.Job` separately. Only `job.Succeeded()` confirms
+successful completion. See the [replacement guide](docs/enterprise_contacts/organization.md).
+
 ### Send an application message
 
 Build the recipient and content separately. The client obtains an access
