@@ -62,7 +62,7 @@ func (c *Client) GetDeptList(ctx context.Context, id ...int) (response DeptListR
 		opts = append(opts, withRequestParamsKV("id", "0"))
 	}
 
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/dept/list", opts...)
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/dept/list", opts...)
 	if err != nil {
 		return
 	}
@@ -77,7 +77,7 @@ func (c *Client) GetDeptAliasList(ctx context.Context) (response DeptAliasListRe
 		withRequestEncrypt(),
 	}
 
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/dept/getid", opts...)
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/dept/getid", opts...)
 	if err != nil {
 		return
 	}
@@ -93,7 +93,7 @@ func (c *Client) GetDeptIDByAlias(ctx context.Context, alias string) (response D
 		withRequestParamsKV("alias", alias),
 	}
 
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/dept/getid", opts...)
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/dept/getid", opts...)
 	if err != nil {
 		return
 	}

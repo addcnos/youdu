@@ -25,7 +25,8 @@ func (c *Client) do(ctx context.Context, op operation, in, out any, opts ...Requ
 	}
 	// Options may replace the URL, even on failure. Keep the original query
 	// available for redaction without depending on a mutable request.
-	query := req.URL.RawQuery
+	target, host := *req.URL, req.Host
+	query := target.RawQuery
 	for _, opt := range opts {
 		if opt == nil {
 			return errors.New("youdu: nil request option")
@@ -36,6 +37,10 @@ func (c *Client) do(ctx context.Context, op operation, in, out any, opts ...Requ
 	}
 	if req.URL == nil {
 		return errors.New("youdu: missing request URL")
+	}
+	// An option that changes the endpoint cannot inherit its replay permission.
+	if req.Method != op.method || req.Host != host || *req.URL != target {
+		op.replayable = false
 	}
 	if req.URL.RawQuery != query {
 		query += "&" + req.URL.RawQuery

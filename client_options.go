@@ -21,13 +21,27 @@ type optionFunc func(*config) error
 
 func (f optionFunc) apply(cfg *config) error { return f(cfg) }
 
-// WithHTTPClient uses client as supplied, without modifying it or wrapping its transport.
+// WithHTTPClient uses client as supplied. Its transport and redirect settings
+// own all retries, even if [WithRetryPolicy] is also supplied.
 func WithHTTPClient(client *http.Client) Option {
 	return optionFunc(func(cfg *config) error {
 		if client == nil {
 			return errors.New("youdu: nil HTTP client")
 		}
 		cfg.httpClient = client
+		return nil
+	})
+}
+
+// WithRetryPolicy replaces the default decision for safe queries. It cannot
+// enable retries for writes or add retries to a client set by [WithHTTPClient].
+// Return false from policy to disable retries.
+func WithRetryPolicy(policy RetryPolicy) Option {
+	return optionFunc(func(cfg *config) error {
+		if policy == nil {
+			return errors.New("youdu: nil retry policy")
+		}
+		cfg.retryPolicy = policy
 		return nil
 	})
 }

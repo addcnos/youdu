@@ -19,31 +19,45 @@ On the `3.x` branch, import `github.com/addcnos/youdu/v3`. The minimal call is
 (including any reverse proxy path), enterprise ID, application ID and Base64-encoded
 AES key. The constructor validates these settings without making a network request.
 
-By default, the SDK uses `NewRetryableHTTPClient()`. It can retry writes after
-a connection failure or HTTP 503, so a message could be sent twice. To avoid
-these retries and set a timeout, supply your own HTTP client.
+The default client shares a connection pool and retries a safe query at most
+once. To disable retries, supply a policy that returns false.
 
 ```go
 client, err := youdu.NewClient(baseURL, buin, appID, aesKey,
-    youdu.WithHTTPClient(&http.Client{Timeout: 5 * time.Second}),
     youdu.WithUserAgent("my-service/1.0"),
+    youdu.WithRetryPolicy(func(op string, attempt, status int, err error) bool {
+        return false
+    }),
 )
 if err != nil {
     return err
 }
 ```
 
-The SDK reuses the supplied HTTP client without changing its settings.
 The application ID and AES key configure encryption directly. The v2
 `WithEncryptor` option has been removed.
+
+### Retry behavior
+
+- Only explicitly marked queries with replayable bodies are eligible.
+  Sending messages, deleting resources (including by GET), fetching tokens
+  and signing in get a single attempt. The default client does not follow redirects.
+- By default, transport failures considered recoverable, HTTP 429 and 5xx
+  responses except 501 trigger a retry after 100 ms. A valid `Retry-After`
+  replaces that delay. If it exceeds one second or is invalid, the SDK returns
+  the failure. Cancelling the context interrupts the wait.
+- `WithRetryPolicy` replaces the decision for eligible failures. The policy gets
+  the API path (e.g. `/cgi/user/get`), the completed attempt number (1), and
+  either an HTTP status or a transport error with status 0.
+- `WithHTTPClient` delegates all retries and redirects to your client, even
+  when a policy is configured. Check its behavior before using it for writes.
+  A standalone `NewRetryableHTTPClient()` may replay writes.
 
 ### Single sign-on
 
 Pass the identity token supplied by Youdu to `client.SSO.Identify`. The method
 returns the verified account directly and reports a nonzero status as an error.
-The SDK's default client disables retries and redirects for this call. A custom
-HTTP client keeps its own policy. The client in the example above follows
-redirects, which can expose the token. Omit `WithHTTPClient` for the SDK defaults.
+If you supply your own HTTP client, prevent redirects from forwarding the token.
 
 ```go
 identity, err := client.SSO.Identify(ctx, identifyToken)

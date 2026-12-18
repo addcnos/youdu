@@ -48,7 +48,7 @@ func (c *Client) GetMedia(
 	ctx context.Context,
 	request GetMediaRequest,
 ) (response GetMediaResponse, err error) {
-	req, err := c.newRequest(ctx, http.MethodPost, "/cgi/media/get",
+	req, err := c.newQuery(ctx, http.MethodPost, "/cgi/media/get",
 		withRequestBody(request), withRequestAccessToken(), withRequestEncrypt())
 	if err != nil {
 		return
@@ -75,7 +75,7 @@ func (c *Client) SearchMedia(
 	ctx context.Context,
 	request SearchMediaRequest,
 ) (response SearchMediaResponse, err error) {
-	req, err := c.newRequest(ctx, http.MethodPost, "/cgi/media/search",
+	req, err := c.newQuery(ctx, http.MethodPost, "/cgi/media/search",
 		withRequestBody(request), withRequestAccessToken(), withRequestEncrypt())
 	if err != nil {
 		return

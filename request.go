@@ -111,9 +111,27 @@ func withRequestType(rt requestType) requestOption {
 	}
 }
 
+// Keep each legacy operation's retry semantics next to its method and path
+// until the endpoint moves to Client.do. Unmarked requests are single-use.
+type legacyRequest struct {
+	*http.Request
+	op operation
+}
+
+func (c *Client) newQuery(
+	ctx context.Context, method string, path string, opts ...requestOption,
+) (*legacyRequest, error) {
+	req, err := c.newRequest(ctx, method, path, opts...)
+	if err != nil {
+		return nil, err
+	}
+	req.op.replayable = true
+	return req, nil
+}
+
 func (c *Client) newRequest(
 	ctx context.Context, method string, path string, opts ...requestOption,
-) (req *http.Request, err error) {
+) (*legacyRequest, error) {
 	var (
 		opt     = newRequestOptions(opts...)
 		urlPath = c.config.baseURL + path
@@ -134,7 +152,7 @@ func (c *Client) newRequest(
 		opt.params.Add("accessToken", token)
 	}
 
-	req, err = http.NewRequestWithContext(ctx, method, urlPath+"?"+opt.params.Encode(), bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, urlPath+"?"+opt.params.Encode(), bodyReader)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +162,7 @@ func (c *Client) newRequest(
 		req.Header.Set("Content-Type", opt.contentType)
 	}
 
-	return
+	return &legacyRequest{Request: req, op: operation{method: method, path: path}}, nil
 }
 
 func (c *Client) encodeRequestBody(opt *requestOptions) (io.Reader, error) {
@@ -251,10 +269,10 @@ func (c *Client) uploadRequestBody(opt *requestOptions) (any, error) {
 	return body, nil
 }
 
-func (c *Client) sendRequest(req *http.Request, resp any, opts ...responseOption) error {
-	res, err := c.config.httpClient.Do(req)
+func (c *Client) sendRequest(req *legacyRequest, resp any, opts ...responseOption) error {
+	res, err := c.send(req.Request, req.op)
 	if err != nil {
-		return err
+		return requestError(req.URL.RawQuery, err)
 	}
 	defer res.Body.Close() //nolint:errcheck // Preserve the response status or decoding error.
 

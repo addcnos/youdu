@@ -156,7 +156,7 @@ func (c *Client) BatchDeleteUser(ctx context.Context, request BatchDeleteUserReq
 }
 
 func (c *Client) GetUser(ctx context.Context, userID string) (response UserResponse, err error) {
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/user/get",
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/user/get",
 		withRequestAccessToken(),
 		withRequestEncrypt(),
 		withRequestParamsKV("userId", userID),
@@ -170,7 +170,7 @@ func (c *Client) GetUser(ctx context.Context, userID string) (response UserRespo
 }
 
 func (c *Client) GetDeptUserList(ctx context.Context, deptID int) (response DeptUserListResponse, err error) {
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/user/list",
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/user/list",
 		withRequestAccessToken(),
 		withRequestEncrypt(),
 		withRequestParamsKV("deptId", strconv.Itoa(deptID)),
@@ -184,7 +184,7 @@ func (c *Client) GetDeptUserList(ctx context.Context, deptID int) (response Dept
 }
 
 func (c *Client) GetDeptUserSimpleList(ctx context.Context, deptID int) (response DeptUserListResponse, err error) {
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/user/simplelist",
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/user/simplelist",
 		withRequestAccessToken(),
 		withRequestEncrypt(),
 		withRequestParamsKV("deptId", strconv.Itoa(deptID)),
@@ -198,7 +198,7 @@ func (c *Client) GetDeptUserSimpleList(ctx context.Context, deptID int) (respons
 }
 
 func (c *Client) GetUserEnableState(ctx context.Context, userID string) (response UserEnableStateResponse, err error) {
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/user/enable/state",
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/user/enable/state",
 		withRequestAccessToken(),
 		withRequestEncrypt(),
 		withRequestParamsKV("userId", userID),

@@ -47,7 +47,7 @@ func (c *Client) CreateSession(
 }
 
 func (c *Client) GetSession(ctx context.Context, sessionID string) (response SessionResponse, err error) {
-	req, err := c.newRequest(ctx, http.MethodGet, "/cgi/session/get",
+	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/session/get",
 		withRequestAccessToken(),
 		withRequestEncrypt(),
 		withRequestParamsKV("sessionId", sessionID),
