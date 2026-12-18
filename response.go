@@ -68,16 +68,12 @@ func (c *Client) decodeResponseWithDecrypt(body io.Reader, resp any, _ ...respon
 		return newError(-1, "encrypt is empty")
 	}
 
-	rawData, err := c.encryptor.Decrypt(r.Encrypt)
+	data, err := c.codec.Decrypt(r.Encrypt)
 	if err != nil {
 		return err
 	}
 
-	if rawData.Data == nil {
-		return newError(-1, "data is nil")
-	}
-
-	return json.Unmarshal(rawData.Data, resp)
+	return json.Unmarshal(data, resp)
 }
 
 func (c *Client) decodeResponseWithBodyDecrypt(
@@ -90,12 +86,12 @@ func (c *Client) decodeResponseWithBodyDecrypt(
 		return newError(-1, "missing 'Encrypt' header")
 	}
 
-	headerData, err := c.encryptor.Decrypt(encryptHeader)
+	headerData, err := c.codec.Decrypt(encryptHeader)
 	if err != nil {
 		return newError(-1, "header decrypt failed")
 	}
 
-	if err := json.Unmarshal(headerData.Data, resp); err != nil {
+	if err := json.Unmarshal(headerData, resp); err != nil {
 		return newError(-1, "headerData unmarshal failed")
 	}
 
@@ -104,17 +100,13 @@ func (c *Client) decodeResponseWithBodyDecrypt(
 		return err
 	}
 
-	rawData, err := c.encryptor.Decrypt(string(bodyBytes))
+	data, err := c.codec.Decrypt(string(bodyBytes))
 	if err != nil {
 		return err
 	}
 
-	if rawData.Data == nil {
-		return newError(-1, "decrypted data is nil")
-	}
-
 	if r, ok := resp.(*GetMediaResponse); ok {
-		r.File = bytes.NewReader(rawData.Data)
+		r.File = bytes.NewReader(data)
 	}
 
 	return nil

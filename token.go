@@ -16,14 +16,14 @@ func (c *Client) GetToken(ctx context.Context) (string, error) {
 		return c.token.Token, nil
 	}
 
-	ciphertext, err := c.encryptor.Encrypt([]byte(strconv.Itoa(int(time.Now().Unix()))))
+	ciphertext, err := c.codec.Encrypt([]byte(strconv.Itoa(int(time.Now().Unix()))))
 	if err != nil {
 		return "", err
 	}
 
 	resp, err := c.getToken(ctx, tokenRequest{
-		Buin:    c.config.Buin,
-		AppID:   c.config.AppID,
+		Buin:    c.config.buin,
+		AppID:   c.config.appID,
 		Encrypt: ciphertext,
 	})
 	if err != nil {

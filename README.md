@@ -12,7 +12,32 @@
 </div>
 
 
-## Getting Started
+## v3 client (in development)
+
+On the `3.x` branch, import `github.com/addcnos/youdu/v3`. The minimal call is
+`youdu.NewClient(baseURL, buin, appID, aesKey)`. Use the HTTP or HTTPS server URL
+(including any reverse proxy path), enterprise ID, application ID and Base64-encoded
+AES key. The constructor validates these settings without making a network request.
+
+By default, the SDK uses `NewRetryableHTTPClient()`. It can retry writes after
+a connection failure or HTTP 503, so a message could be sent twice. To avoid
+these retries and set a timeout, supply your own HTTP client.
+
+```go
+client, err := youdu.NewClient(baseURL, buin, appID, aesKey,
+    youdu.WithHTTPClient(&http.Client{Timeout: 5 * time.Second}),
+    youdu.WithUserAgent("my-service/1.0"),
+)
+if err != nil {
+    return err
+}
+```
+
+The SDK reuses the supplied HTTP client without changing its settings.
+The application ID and AES key configure encryption directly. The v2
+`WithEncryptor` option has been removed.
+
+## Getting Started (v2)
 
 [Features](./feature.md)
 

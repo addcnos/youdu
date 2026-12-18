@@ -116,7 +116,7 @@ func (c *Client) newRequest(
 ) (req *http.Request, err error) {
 	var (
 		opt     = newRequestOptions(opts...)
-		urlPath = c.config.Addr + path
+		urlPath = c.config.baseURL + path
 	)
 
 	// body
@@ -139,6 +139,7 @@ func (c *Client) newRequest(
 		return nil, err
 	}
 
+	req.Header.Set("User-Agent", c.config.userAgent)
 	if opt.contentType != "" {
 		req.Header.Set("Content-Type", opt.contentType)
 	}
@@ -160,7 +161,7 @@ func (c *Client) encodeRequestBody(opt *requestOptions) (io.Reader, error) {
 		return nil, err
 	}
 
-	cipherText, err := c.encryptor.Encrypt(reqBytes)
+	cipherText, err := c.codec.Encrypt(reqBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -168,13 +169,13 @@ func (c *Client) encodeRequestBody(opt *requestOptions) (io.Reader, error) {
 	switch opt.requestType {
 	case SpecialRequestType:
 		return opt.bodyReader(SpecialRequest{
-			AppID:      c.config.AppID,
+			AppID:      c.config.appID,
 			MsgEncrypt: cipherText,
 		})
 	case NormalRequestType:
 		return opt.bodyReader(NormalRequest{
-			Buin:    c.config.Buin,
-			AppID:   c.config.AppID,
+			Buin:    c.config.buin,
+			AppID:   c.config.appID,
 			Encrypt: cipherText,
 		})
 	case uploadRequestType:
@@ -202,10 +203,10 @@ func (c *Client) uploadRequestBody(opt *requestOptions) (any, error) {
 		_ = writer.Close()
 	}()
 
-	if err := writer.WriteField("buin", fmt.Sprint(c.config.Buin)); err != nil {
+	if err := writer.WriteField("buin", fmt.Sprint(c.config.buin)); err != nil {
 		return nil, err
 	}
-	if err := writer.WriteField("appId", c.config.AppID); err != nil {
+	if err := writer.WriteField("appId", c.config.appID); err != nil {
 		return nil, err
 	}
 
@@ -219,7 +220,7 @@ func (c *Client) uploadRequestBody(opt *requestOptions) (any, error) {
 		return nil, err
 	}
 
-	encryptedMeta, err := c.encryptor.Encrypt(metaBytes)
+	encryptedMeta, err := c.codec.Encrypt(metaBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +239,7 @@ func (c *Client) uploadRequestBody(opt *requestOptions) (any, error) {
 		return nil, fmt.Errorf("read file failed: %w", err)
 	}
 
-	encryptedFile, err := c.encryptor.Encrypt(fileBytes)
+	encryptedFile, err := c.codec.Encrypt(fileBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +252,7 @@ func (c *Client) uploadRequestBody(opt *requestOptions) (any, error) {
 }
 
 func (c *Client) sendRequest(req *http.Request, resp any, opts ...responseOption) error {
-	res, err := c.httpClient.Do(req)
+	res, err := c.config.httpClient.Do(req)
 	if err != nil {
 		return err
 	}

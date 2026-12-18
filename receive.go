@@ -27,15 +27,11 @@ type ReceiveMessage struct {
 }
 
 type Receive struct {
-	config    *Config
 	encryptor *Encryptor
 }
 
 func NewReceive(config *Config) *Receive {
-	return &Receive{
-		config:    config,
-		encryptor: NewEncryptorWithConfig(config),
-	}
+	return &Receive{encryptor: NewEncryptorWithConfig(config)}
 }
 
 func (s *Receive) Decrypt(request ReceiveRequest) (message ReceiveMessage, err error) {
