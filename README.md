@@ -98,6 +98,20 @@ Use `client.Sessions.Get(ctx, session.ID)` to fetch the current state.
 in one call. Only queries are eligible for automatic retries.
 See the [session guide](docs/session_manage/README.md) for examples and migration notes.
 
+### Send a session message
+
+Pass the sender's account and choose one target. Use `youdu.Direct(account)`
+for a single recipient or `youdu.InSession(session.ID)` for an existing session.
+
+```go
+return client.Sessions.Send(ctx, "10001", youdu.Direct("10002"), youdu.Text("你好"))
+```
+
+Text and images work with both messaging services. For conversations, use
+`youdu.SessionFile(mediaID, name, size)`, `youdu.Voice(mediaID)` or
+`youdu.Video(mediaID)` to send other uploaded media.
+See the [session message examples](docs/session_message/sendSessionMessage.md).
+
 ### Application access tokens
 
 Reuse one client per application. Authenticated methods fetch a token on

@@ -8,8 +8,9 @@ import (
 	"unicode/utf8"
 )
 
-// SessionService manages multi-user conversations through [Client.Sessions].
-// Each method returns the session reported by Youdu or a nil result on error.
+// SessionService manages multi-user sessions and sends direct and session
+// messages through [Client.Sessions]. Create, Get and Update return the
+// session reported by Youdu or a nil result on error.
 // Use errors.As to inspect a nonzero Youdu status as an [Error].
 // See https://youdu.cn/doc#41-142.
 type SessionService interface {
@@ -25,6 +26,14 @@ type SessionService interface {
 	// Update changes the title, membership, or both on behalf of the operator.
 	// Only the supplied changes are sent. The SDK does not retry this write.
 	Update(ctx context.Context, req UpdateSessionRequest, opts ...RequestOption) (*Session, error)
+
+	// Send delivers a message on behalf of the sender account. Use [Direct]
+	// for one recipient or [InSession] for an existing multi-user session.
+	// Invalid accounts, targets and content fail before token lookup.
+	// The SDK does not retry sends. A client supplied via [WithHTTPClient]
+	// controls its own retries. Check delivery before resending on failure.
+	// See https://youdu.cn/doc#41-143.
+	Send(ctx context.Context, sender string, to SessionTarget, body SessionMessage, opts ...RequestOption) error
 }
 
 type sessionService struct {

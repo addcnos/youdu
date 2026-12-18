@@ -39,11 +39,11 @@
 
 ## 会话消息
 
-- [x] 文本消息 `session.go@SendSessionMessage`
-- [x] 图片消息 `session.go@SendSessionImageMessage`
-- [x] 文件消息 `session.go@SendSessionFileMessage`
-- [x] 语音消息 `session.go@SendSessionVoiceMessage`
-- [x] 视频消息 `session.go@SendSessionVideoMessage`
+- [x] [文本消息](docs/session_message/sendSessionMessage.md#文本消息) `client.Sessions.Send(ctx, sender, to, youdu.Text("你好"))`
+- [x] [图片消息](docs/session_message/sendSessionMessage.md#图片消息) `client.Sessions.Send(ctx, sender, to, youdu.Image(mediaID))`
+- [x] [文件消息](docs/session_message/sendSessionMessage.md#文件消息) `client.Sessions.Send(ctx, sender, to, youdu.SessionFile(mediaID, name, size))`
+- [x] [语音消息](docs/session_message/sendSessionMessage.md#语音消息) `client.Sessions.Send(ctx, sender, to, youdu.Voice(mediaID))`
+- [x] [视频消息](docs/session_message/sendSessionMessage.md#视频消息) `client.Sessions.Send(ctx, sender, to, youdu.Video(mediaID))`
 
 ## 自定义菜单
 
