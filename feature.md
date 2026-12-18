@@ -110,6 +110,8 @@
 - [x] [下载素材文件](docs/media/README.md#下载素材文件) `client.Media.Download(ctx, mediaID, dst)`
 - [x] [查询素材文件信息](docs/media/README.md#查询素材文件信息) `client.Media.Search(ctx, mediaID)`
 
-## 应用消息回调
+## 回调协议
 
-- [x] 消息解密 `receive.go@Decrypt`
+- [x] [验签与解密](docs/callback/README.md#验签与解密) `codec.Verify`、`codec.Decrypt`
+- [x] [解析事件](docs/callback/README.md#解析事件) `codec.Parse(query, envelope)`
+- [x] [编码应答](docs/callback/README.md#编码应答) `codec.Encode(reply)`

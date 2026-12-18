@@ -277,6 +277,28 @@ implement in tests. Pass `youdu.WithUserAgent` to
 See the [SSO guide](docs/sso/README.md) for request headers, error handling
 and migration from `client.Identify`.
 
+### Verify and decode callbacks
+
+Import `github.com/addcnos/youdu/v3/callback` and create one codec per
+application with its callback signing token. Reuse the codec across requests.
+
+```go
+codec, err := callback.New(buin, appID, aesKey, callbackToken)
+if err != nil {
+    return err
+}
+event, err := codec.Parse(query, envelope)
+if err != nil {
+    return err
+}
+fmt.Println(event.Kind, event.PackageID)
+```
+
+`Parse` verifies the signature and destination before decryption. Keep
+`event.Raw` private. Use `codec.Encode` after handling the event to return
+the appropriate status or encrypted result. See the
+[callback guide](docs/callback/README.md) for query parsing and replies.
+
 ## Getting Started (v2)
 
 [Features](./feature.md)
