@@ -97,10 +97,8 @@ type legacyRequest struct {
 	op operation
 }
 
-func (c *Client) newQuery(
-	ctx context.Context, method string, path string, opts ...requestOption,
-) (*legacyRequest, error) {
-	req, err := c.newRequest(ctx, method, path, opts...)
+func (c *Client) newGetQuery(ctx context.Context, path string, opts ...requestOption) (*legacyRequest, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, path, opts...)
 	if err != nil {
 		return nil, err
 	}

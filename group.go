@@ -109,7 +109,7 @@ func (c *Client) DelGroupMember(ctx context.Context, request GroupUpdateMemberRe
 }
 
 func (c *Client) GetGroupInfo(ctx context.Context, groupID string) (response GroupInfoResponse, err error) {
-	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/group/info",
+	req, err := c.newGetQuery(ctx, "/cgi/group/info",
 		withRequestAccessToken(),
 		withRequestEncrypt(),
 		withRequestParamsKV("id", groupID),
@@ -132,7 +132,7 @@ func (c *Client) GetGroupList(ctx context.Context, userID ...string) (response G
 		opts = append(opts, withRequestParamsKV("userId", userID[0]))
 	}
 
-	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/group/list", opts...)
+	req, err := c.newGetQuery(ctx, "/cgi/group/list", opts...)
 	if err != nil {
 		return
 	}
@@ -144,7 +144,7 @@ func (c *Client) GetGroupList(ctx context.Context, userID ...string) (response G
 func (c *Client) IsGroupMember(
 	ctx context.Context, groupID string, userID string,
 ) (response IsGroupMemberResponse, err error) {
-	req, err := c.newQuery(ctx, http.MethodGet, "/cgi/group/ismember",
+	req, err := c.newGetQuery(ctx, "/cgi/group/ismember",
 		withRequestAccessToken(),
 		withRequestEncrypt(),
 		withRequestParamsKV("id", groupID),
