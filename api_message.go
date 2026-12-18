@@ -22,6 +22,19 @@ type MessageService interface {
 	// supplied via [WithHTTPClient] controls its own retries.
 	// See https://youdu.cn/doc#41-137.
 	Send(ctx context.Context, to Recipient, body AppMessage, opts ...RequestOption) error
+
+	// SetBadge sets the application's unread count for one account. Set
+	// Count to zero to clear its badge. This operation uses no access token
+	// and the SDK does not retry it. A nonzero Youdu status returns an [Error].
+	// See https://youdu.cn/doc#41-139.
+	SetBadge(ctx context.Context, req BadgeRequest, opts ...RequestOption) error
+
+	// Popup sends a window to users, departments, or both. Mailbox recipients
+	// are invalid. [ToAll] sends department "0", whose behavior for popups
+	// is not specified by Youdu. This operation uses no access token and the
+	// SDK does not retry it. A nonzero Youdu status returns an [Error].
+	// See https://youdu.cn/doc#41-140.
+	Popup(ctx context.Context, to Recipient, req PopupRequest, opts ...RequestOption) error
 }
 
 type messageService struct {

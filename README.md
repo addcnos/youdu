@@ -69,6 +69,14 @@ gateway. Mail accepts Youdu users or up to 1,000 mailbox accounts via
 delivery before resending. See the [application message guide](docs/enterprise_application/enterpriseMessage.md#应用消息)
 and [runnable example](example_message_test.go).
 
+### Badges and popups
+
+Use `client.Messages.SetBadge(ctx, youdu.BadgeRequest{Account: "10001", Count: 0})`
+to clear a badge. Use `client.Messages.Popup(ctx, to, youdu.PopupRequest{Tip: "你好"})`
+to notify users or departments. Both methods encrypt the request without
+fetching an access token. The SDK makes one attempt per call.
+See the [badge and popup examples](docs/enterprise_application/popWindowMessage.md).
+
 ### Application access tokens
 
 Reuse one client per application. Authenticated methods fetch a token on

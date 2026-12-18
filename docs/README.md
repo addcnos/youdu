@@ -2,6 +2,7 @@
 
 1. [企业应用](enterprise_application/README.md)
     - [应用消息](enterprise_application/enterpriseMessage.md#应用消息)
+    - [设置角标](enterprise_application/popWindowMessage.md#设置角标)
     - [弹窗消息](enterprise_application/popWindowMessage.md#弹窗消息)
 2. [单点登录](sso/README.md)
 3. [会话管理](session_manage/README.md)

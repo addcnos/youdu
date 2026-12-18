@@ -20,15 +20,9 @@ type requestType string
 
 type NormalRequest protocol.Request
 
-type SpecialRequest struct {
-	AppID      string `json:"app_Id"`
-	MsgEncrypt string `json:"msg_encrypt"`
-}
-
 const (
-	NormalRequestType  requestType = "normal"
-	SpecialRequestType requestType = "special"
-	uploadRequestType  requestType = "upload"
+	NormalRequestType requestType = "normal"
+	uploadRequestType requestType = "upload"
 )
 
 type requestOptions struct {
@@ -177,19 +171,6 @@ func (c *Client) encodeRequestBody(opt *requestOptions) (io.Reader, error) {
 		}
 		opt.contentType = "application/json"
 		return bytes.NewReader(data), nil
-	case SpecialRequestType:
-		reqBytes, err := json.Marshal(opt.body)
-		if err != nil {
-			return nil, err
-		}
-		cipherText, err := c.codec.Encrypt(reqBytes)
-		if err != nil {
-			return nil, err
-		}
-		return opt.bodyReader(SpecialRequest{
-			AppID:      c.config.appID,
-			MsgEncrypt: cipherText,
-		})
 	case uploadRequestType:
 		bodyReader, err := c.uploadRequestBody(opt)
 		if err != nil {

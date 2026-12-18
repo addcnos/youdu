@@ -38,6 +38,14 @@ func (stubMessages) Send(context.Context, youdu.Recipient, youdu.AppMessage, ...
 	return nil
 }
 
+func (stubMessages) SetBadge(context.Context, youdu.BadgeRequest, ...youdu.RequestOption) error {
+	return nil
+}
+
+func (stubMessages) Popup(context.Context, youdu.Recipient, youdu.PopupRequest, ...youdu.RequestOption) error {
+	return nil
+}
+
 func TestSendText(t *testing.T) {
 	t.Run("typed entry point", func(t *testing.T) {
 		for _, name := range []string{"SendTextMessage", "SendMessage"} {

@@ -94,9 +94,22 @@ func (c *Client) encodeStandard(req *http.Request, in any) error {
 	if err != nil {
 		return err
 	}
+	return setJSONBody(req, data)
+}
+
+func (c *Client) encodeNotice(req *http.Request, in any) error {
+	data, err := protocol.EncodeNotice(c.codec, c.config.appID, in)
+	if err != nil {
+		return err
+	}
+	return setJSONBody(req, data)
+}
+
+func setJSONBody(req *http.Request, data []byte) error {
 	req.Header.Set("Content-Type", "application/json")
 	req.ContentLength = int64(len(data))
 	req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
+	var err error
 	req.Body, err = req.GetBody()
 	return err
 }

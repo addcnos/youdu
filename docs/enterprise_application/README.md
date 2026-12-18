@@ -14,7 +14,8 @@
     - [系统消息](./enterpriseMessage.md#系统消息)
     - [短信消息](./enterpriseMessage.md#短信消息)
     - [邮件消息](./enterpriseMessage.md#邮件消息)
-- [弹窗消息](./popWindowMessage.md) 
+- [设置角标](./popWindowMessage.md#设置角标)
+- [弹窗消息](./popWindowMessage.md#弹窗消息)
 
 
 
