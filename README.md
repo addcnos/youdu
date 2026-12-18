@@ -55,6 +55,23 @@ Use `client.Users.List(ctx, deptID)` for full profiles (`[]*youdu.User`) or
 Both preserve server order. See the [directory guide](docs/enterprise_contacts/users.md)
 and [runnable example](example_user_test.go).
 
+Use `client.Users.Create` to add an account. With `client.Users.Update`,
+nil fields stay unchanged. For example, `youdu.UpdateUserRequest{UserID: "10001", Name: new("")}`
+clears just the name. Use `UpdatePosition` for department roles and
+`UpdateExtension` for the password change requirement.
+
+Read activation status with `client.Users.EnableState(ctx, id)` and change it with
+`SetEnableState`. `Delete` removes one account. `BatchDelete` accepts up to 200 accounts
+in one request. The default client never retries these writes.
+
+Use `Quit`, `Restore` and `SearchQuit` for departures and reinstatements.
+Check `result.HasData()` before reading `result.Data`. A successful status alone
+does not tell you how many people left.
+
+Use `SetAvatar` to upload an `UploadFile` and `Avatar` to download into an
+`io.Writer`. Choose `youdu.AvatarLarge` or `youdu.AvatarSmall`. Both operations
+respect `WithFileLimit` and leave streams open.
+
 ### Send an application message
 
 Build the recipient and content separately. The client obtains an access

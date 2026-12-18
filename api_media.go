@@ -161,7 +161,7 @@ func (s *mediaService) Download(
 		method: http.MethodPost, path: "/cgi/media/get", accessToken: true,
 		decode: s.client.decodeDownload, replayable: true,
 	}
-	file := download{ctx: ctx, dst: dst}
+	file := download{ctx: ctx, dst: dst, kind: protocol.MediaFile}
 	if err := s.client.do(ctx, op, mediaRequest{ID: id}, &file, opts...); err != nil {
 		return nil, err
 	}

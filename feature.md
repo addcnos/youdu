@@ -63,19 +63,22 @@
 
 ### 用户管理
 
-- [x] 创建用户 `user.go@CreateUser`
-- [x] 更新用户 `user.go@UpdateUser`
-- [x] 更新用户部门职务信息 `user.go@UpdateUserPosition`
-- [x] 删除用户 `user.go@DeleteUser`
-- [x] 批量删除用户 `user.go@BatchDeleteUser`
+- [x] [创建用户](docs/enterprise_contacts/users.md#创建用户) `client.Users.Create(ctx, req)`
+- [x] [更新用户](docs/enterprise_contacts/users.md#更新用户) `client.Users.Update(ctx, req)`
+- [x] [更新用户部门职务信息](docs/enterprise_contacts/users.md#更新用户部门职务信息) `client.Users.UpdatePosition(ctx, req)`
+- [x] [删除用户](docs/enterprise_contacts/users.md#删除用户) `client.Users.Delete(ctx, userID)`
+- [x] [批量删除用户](docs/enterprise_contacts/users.md#批量删除用户) `client.Users.BatchDelete(ctx, ids)`
 - [x] [获取用户信息](docs/enterprise_contacts/users.md#获取用户信息) `client.Users.Get(ctx, userID)`
 - [x] [获取部门用户详细信息](docs/enterprise_contacts/users.md#获取部门用户详细信息) `client.Users.List(ctx, deptID)`
 - [x] [获取部门用户](docs/enterprise_contacts/users.md#获取部门用户) `client.Users.ListSimple(ctx, deptID)`
-- [ ] 设置用户头像
-- [ ] 获取用户头像
-- [ ] 更新用户拓展属性字段
-- [x] 查询用户激活状态 `user.go@GetUserEnableState`
-- [x] 修改用户激活状态 `user.go@GetUserEnableStateUpdate`
+- [x] [设置用户头像](docs/enterprise_contacts/users.md#设置用户头像) `client.Users.SetAvatar(ctx, id, file)`
+- [x] [获取用户头像](docs/enterprise_contacts/users.md#获取用户头像) `client.Users.Avatar(ctx, id, size, dst)`
+- [x] [更新用户拓展属性字段](docs/enterprise_contacts/users.md#更新用户拓展属性字段) `client.Users.UpdateExtension(ctx, req)`
+- [x] [查询用户激活状态](docs/enterprise_contacts/users.md#查询用户激活状态) `client.Users.EnableState(ctx, userID)`
+- [x] [修改用户激活状态](docs/enterprise_contacts/users.md#修改用户激活状态) `client.Users.SetEnableState(ctx, ids, state)`
+- [x] [用户离职](docs/enterprise_contacts/users.md#用户离职) `client.Users.Quit(ctx, accounts)`
+- [x] [恢复离职用户](docs/enterprise_contacts/users.md#恢复离职用户) `client.Users.Restore(ctx, req)`
+- [x] [查询离职人员](docs/enterprise_contacts/users.md#查询离职人员) `client.Users.SearchQuit(ctx, account)`
 
 ### 第三方认证
 
