@@ -9,8 +9,7 @@
 
 ### 发送应用消息
 
-- [x] 通用消息 `message.go@SendMessage`
-- [x] 文本消息 `message.go@SendTextMessage`
+- [x] [文本消息](docs/enterprise_application/enterpriseMessage.md#文本消息) `client.Messages.Send(ctx, to, youdu.Text("你好"))`
 - [x] 图片消息 `message.go@SendImageMessage`
 - [x] 文件消息 `message.go@SendFileMessage`
 - [x] 图文消息 `message.go@SendMpNewsMessage`

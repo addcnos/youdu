@@ -37,6 +37,27 @@ if err != nil {
 The application ID and AES key configure encryption directly. The v2
 `WithEncryptor` option has been removed.
 
+### Send a text message
+
+Build the recipient and content separately. The client obtains an access
+token, encrypts the message and checks the Youdu status.
+
+```go
+if err := client.Messages.Send(ctx, youdu.ToUser("10001"), youdu.Text("你好")); err != nil {
+    return err
+}
+```
+
+Use `youdu.ToUsers("10001", "10002").WithDepartments(7, 9)` for a mixed
+audience or `youdu.ToDepartments(7, 9)` for departments alone. Empty
+selections and department ID 0 fail locally. Only `youdu.ToAll()` selects
+the entire organization.
+
+`Messages.Send` returns only an error. Check for `*youdu.Error` with
+`errors.As` to inspect a business failure. If the connection drops, check
+delivery before resending. See the [text message guide](docs/enterprise_application/enterpriseMessage.md#文本消息)
+and [runnable example](example_message_test.go).
+
 ### Application access tokens
 
 Reuse one client per application. Authenticated methods fetch a token on

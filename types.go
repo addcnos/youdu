@@ -14,9 +14,7 @@ const (
 	MsgTypeSysMsg MsgType = "sysMsg"
 )
 
-type MessageText struct {
-	Content string `json:"content"`
-}
+type MessageText TextContent
 
 type MessageMedia struct {
 	MediaID string `json:"media_id"`

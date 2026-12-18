@@ -294,14 +294,12 @@ func testTokenWrite(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	c := tokenClient(t, server.URL, WithRetryPolicy(func(string, int, int, error) bool { return true }))
-	msg := TextMessageRequest{ToUser: "alice", Text: MessageText{Content: "hello"}}
-	resp, err := c.SendTextMessage(t.Context(), msg)
+	to, msg := ToUser("alice"), Text("hello")
+	err := c.Messages.Send(t.Context(), to, msg)
 	requireTokenCode(t, err, 100001)
-	assert.Equal(t, 100001, resp.ErrCode)
-	assert.False(t, strings.Contains(resp.ErrMsg, "sample"))
 	assert.EqualValues(t, 1, fetches.Load())
 	assert.EqualValues(t, 1, writes.Load())
-	_, err = c.SendTextMessage(t.Context(), msg)
+	err = c.Messages.Send(t.Context(), to, msg)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, fetches.Load())
 	assert.EqualValues(t, 2, writes.Load())
@@ -517,9 +515,10 @@ func testTokenStatus(t *testing.T) {
 				token:      func(context.Context, TokenKey) (string, error) { return "test", nil },
 				invalidate: func(TokenKey, string) { invalidated = true },
 			}))
-			_, err := c.DeleteDept(t.Context(), 1)
+			status, err := c.DeleteDept(t.Context(), 1)
 			require.Error(t, err)
 			if tc.code != 0 {
+				assert.Equal(t, tc.code, status.ErrCode)
 				requireTokenCode(t, err, tc.code)
 			}
 			assert.Equal(t, tc.code != 0, invalidated)

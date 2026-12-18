@@ -279,7 +279,7 @@ func testRetryOperations(t *testing.T) {
 	assert.Equal(t, "alice", user.UserID)
 	_, err = c.DeleteDept(t.Context(), 12)
 	assert.ErrorIs(t, err, ErrUnexpectedResponseCode)
-	_, err = c.SendTextMessage(t.Context(), TextMessageRequest{ToUser: "alice", Text: MessageText{Content: "hello"}})
+	err = c.Messages.Send(t.Context(), ToUser("alice"), Text("hello"))
 	assert.Error(t, err)
 	assert.EqualValues(t, 2, queries.Load())
 	assert.EqualValues(t, 1, deletes.Load())
