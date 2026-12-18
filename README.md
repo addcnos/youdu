@@ -37,6 +37,29 @@ The SDK reuses the supplied HTTP client without changing its settings.
 The application ID and AES key configure encryption directly. The v2
 `WithEncryptor` option has been removed.
 
+### Single sign-on
+
+Pass the identity token supplied by Youdu to `client.SSO.Identify`. The method
+returns the verified account directly and reports a nonzero status as an error.
+The SDK's default client disables retries and redirects for this call. A custom
+HTTP client keeps its own policy. The client in the example above follows
+redirects, which can expose the token. Omit `WithHTTPClient` for the SDK defaults.
+
+```go
+identity, err := client.SSO.Identify(ctx, identifyToken)
+if err != nil {
+    return err
+}
+fmt.Println(identity.Account, identity.Name)
+```
+
+The `client.SSO` field has type `youdu.SSOService`, an interface you can
+implement in tests. Pass `youdu.WithUserAgent` to
+`NewClient` to set a default or to `Identify` to override it for one call.
+
+See the [SSO guide](docs/sso/README.md) for request headers, error handling
+and migration from `client.Identify`.
+
 ## Getting Started (v2)
 
 [Features](./feature.md)

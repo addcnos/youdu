@@ -26,7 +26,7 @@ func (rt *recordingTransport) RoundTrip(req *http.Request) (*http.Response, erro
 	rt.req = req
 	return &http.Response{
 		StatusCode: http.StatusOK,
-		Body:       io.NopCloser(strings.NewReader(`{"status":{"code":0}}`)),
+		Body:       io.NopCloser(strings.NewReader(`{"status":{"code":0},"userInfo":{"account":"alice"}}`)),
 	}, nil
 }
 
@@ -82,7 +82,7 @@ func TestClientOptions(t *testing.T) {
 		assert.NotSame(t, defaultHTTPClient, client.config.httpClient)
 		require.Zero(t, transport.calls)
 
-		_, err = client.Identify(t.Context(), "test-token")
+		_, err = client.SSO.Identify(t.Context(), "test-token")
 		require.NoError(t, err)
 		require.Equal(t, 1, transport.calls)
 		req := transport.req
