@@ -13,9 +13,9 @@ import (
 // Access it through [Client.Messages]. Applications can supply their own
 // implementation in tests.
 type MessageService interface {
-	// Send delivers body to the selected users and departments. It rejects
-	// invalid recipients and content before requesting an access token.
-	// Use [ToAll] explicitly to send to everyone.
+	// Send delivers body to the selected users and departments. Use [ToAll]
+	// explicitly to send to everyone. [Mail] accepts only user accounts or
+	// [ToEmails]. Invalid recipients and content fail before token lookup.
 	//
 	// A nonzero Youdu status returns an [Error]. A transport failure can
 	// leave delivery uncertain. The SDK does not retry sends. A client
@@ -29,15 +29,25 @@ type messageService struct {
 }
 
 type appMessageRequest struct {
-	ToUser        string           `json:"toUser,omitempty"`
-	ToDept        string           `json:"toDept,omitempty"`
-	MsgType       MsgType          `json:"msgType"`
-	Text          *TextContent     `json:"text,omitempty"`
+	ToUser  string          `json:"toUser,omitempty"`
+	ToDept  string          `json:"toDept,omitempty"`
+	ToEmail string          `json:"toEmail,omitempty"`
+	ToAll   *systemAudience `json:"toAll,omitempty"`
+	MsgType MsgType         `json:"msgType"`
+	textOrLink
 	Image         *ImageContent    `json:"image,omitempty"`
 	File          *FileContent     `json:"file,omitempty"`
-	Link          *linkPayload     `json:"link,omitempty"`
 	News          []articlePayload `json:"mpnews,omitempty"`
 	ExternalLinks []ExternalLink   `json:"exlink,omitempty"`
+	System        *systemPayload   `json:"sysMsg,omitempty"`
+	SMS           *SMSContent      `json:"sms,omitempty"`
+	Mail          *mailPayload     `json:"mail,omitempty"`
+}
+
+// Text and links share the same payload in standalone and system messages.
+type textOrLink struct {
+	Text *TextContent `json:"text,omitempty"`
+	Link *linkPayload `json:"link,omitempty"`
 }
 
 // The wire format uses numeric flags, including explicit zeroes.
@@ -59,9 +69,15 @@ func (s *messageService) Send(ctx context.Context, to Recipient, body AppMessage
 	if err := to.validate(); err != nil {
 		return err
 	}
-	req := appMessageRequest{ToUser: to.users, ToDept: to.departments}
+	req := appMessageRequest{ToUser: to.users, ToDept: to.departments, ToEmail: to.emails}
 	if err := req.setContent(body); err != nil {
 		return err
+	}
+	if req.ToEmail != "" && req.Mail == nil {
+		return errors.New("youdu: mailbox recipients require a mail notification")
+	}
+	if req.Mail != nil && req.ToDept != "" {
+		return errors.New("youdu: mail requires user or mailbox accounts")
 	}
 	op := operation{method: http.MethodPost, path: "/cgi/msg/send", accessToken: true}
 	return s.client.do(ctx, op, req, nil, opts...)
@@ -69,10 +85,10 @@ func (s *messageService) Send(ctx context.Context, to Recipient, body AppMessage
 
 func (r *appMessageRequest) setContent(body AppMessage) error {
 	switch c := body.(type) {
-	case TextContent:
-		return r.setText(&c)
-	case *TextContent:
-		return r.setText(c)
+	case SystemPart:
+		kind, err := r.setPart(c)
+		r.MsgType = kind
+		return err
 	case ImageContent:
 		return r.setImage(&c)
 	case *ImageContent:
@@ -81,10 +97,6 @@ func (r *appMessageRequest) setContent(body AppMessage) error {
 		return r.setFile(&c)
 	case *FileContent:
 		return r.setFile(c)
-	case LinkContent:
-		return r.setLink(&c)
-	case *LinkContent:
-		return r.setLink(c)
 	case NewsContent:
 		return r.setNews(&c)
 	case *NewsContent:
@@ -93,6 +105,18 @@ func (r *appMessageRequest) setContent(body AppMessage) error {
 		return r.setExternalLinks(&c)
 	case *ExternalLinksContent:
 		return r.setExternalLinks(c)
+	case SystemContent:
+		return r.setSystem(&c)
+	case *SystemContent:
+		return r.setSystem(c)
+	case SMSContent:
+		return r.setSMS(&c)
+	case *SMSContent:
+		return r.setSMS(c)
+	case MailContent:
+		return r.setMail(&c)
+	case *MailContent:
+		return r.setMail(c)
 	default:
 		return errors.New("youdu: missing or unsupported application message")
 	}
@@ -102,11 +126,26 @@ func validMessageField(s string) bool {
 	return strings.TrimSpace(s) != "" && utf8.ValidString(s)
 }
 
-func (r *appMessageRequest) setText(c *TextContent) error {
+func (p *textOrLink) setPart(part SystemPart) (MsgType, error) {
+	switch c := part.(type) {
+	case TextContent:
+		return MsgTypeText, p.setText(&c)
+	case *TextContent:
+		return MsgTypeText, p.setText(c)
+	case LinkContent:
+		return MsgTypeLink, p.setLink(&c)
+	case *LinkContent:
+		return MsgTypeLink, p.setLink(c)
+	default:
+		return "", errors.New("youdu: expected text or link")
+	}
+}
+
+func (p *textOrLink) setText(c *TextContent) error {
 	if c == nil || !validMessageField(c.Content) {
 		return errors.New("youdu: expected non-blank UTF-8 message text")
 	}
-	r.MsgType, r.Text = MsgTypeText, c
+	p.Text = c
 	return nil
 }
 
@@ -126,9 +165,13 @@ func (r *appMessageRequest) setFile(c *FileContent) error {
 	return nil
 }
 
-func validateLink(title, url string) error {
+func validMessageTitle(title string) bool {
 	const maxTitle = 64
-	if !validMessageField(title) || utf8.RuneCountInString(title) > maxTitle {
+	return validMessageField(title) && utf8.RuneCountInString(title) <= maxTitle
+}
+
+func validateLink(title, url string) error {
+	if !validMessageTitle(title) {
 		return errors.New("youdu: expected a link title of 1 to 64 characters")
 	}
 	if !validMessageField(url) {
@@ -137,17 +180,16 @@ func validateLink(title, url string) error {
 	return nil
 }
 
-func (r *appMessageRequest) setLink(c *LinkContent) error {
+func (p *textOrLink) setLink(c *LinkContent) error {
 	if c == nil {
 		return errors.New("youdu: missing link")
 	}
 	if err := validateLink(c.Title, c.URL); err != nil {
 		return err
 	}
-	r.MsgType = MsgTypeLink
-	r.Link = &linkPayload{Title: c.Title, URL: c.URL}
+	p.Link = &linkPayload{Title: c.Title, URL: c.URL}
 	if c.SSO {
-		r.Link.Action = 1
+		p.Link.Action = 1
 	}
 	return nil
 }

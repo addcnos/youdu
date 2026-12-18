@@ -4,7 +4,7 @@
 参考[有度服务端 API · 发送应用消息](https://youdu.cn/doc#41-137)。
 
 在 v3 中，使用 `github.com/addcnos/youdu/v3` 创建客户端。应用凭证和消息加密由 SDK 处理。
-下列示例分别发送一条消息，复用同一个 `client` 和接收对象 `to`。
+文本、图片、文件、链接和图文示例共用 `client` 和 `to`。系统消息、短信和邮件请使用各自应用的凭证。
 
 #### 文本消息
 
@@ -99,6 +99,83 @@ links := youdu.ExternalLinks(youdu.ExternalLink{
 return client.Messages.Send(ctx, to, links)
 ```
 
+#### 系统消息
+
+使用有度管理后台「管理工具 → 系统消息」中的 AppID 和 EncodingAESKey 创建客户端。
+标题最多 64 个字符，`Parts` 按顺序接收至少一段文本或隐式链接。
+
+```go
+systemClient, err := youdu.NewClient(baseURL, buin, systemAppID, systemAESKey)
+if err != nil {
+    return err
+}
+notice := youdu.SystemNotice{
+    Title: "维护通知",
+    Parts: []youdu.SystemPart{
+        youdu.Text("今晚 22 点开始维护。"),
+        youdu.Link("查看安排", "https://portal.example.com/maintenance"),
+    },
+    PopDuration: new(6),
+}
+return systemClient.Messages.Send(ctx, youdu.ToUser("10001"), youdu.System(notice))
+```
+
+`PopDuration` 表示弹窗显示秒数。省略时不发送该字段，`new(0)` 或负数表示不自动关闭。
+
+**全员通知**需要显式传入 `youdu.ToAll()`。默认包含离线成员，设置
+`OnlyOnline: true` 可请求仅通知在线成员。指定用户或部门时不能启用该选项。
+
+```go
+online := youdu.System(youdu.SystemNotice{
+    Title: "维护提醒", OnlyOnline: true,
+    Parts: []youdu.SystemPart{youdu.Text("请保存当前工作。")},
+})
+return systemClient.Messages.Send(ctx, youdu.ToAll(), online)
+```
+
+官方请求示例使用 `onliyOnline`，参数表写作 `onlyOnline`。SDK 仅发送示例中的字段。
+请先在隔离环境核实所用服务端的行为，再依赖该选项排除离线成员。
+
+#### 短信消息
+
+用短信网关应用的客户端把手机用户回复的短信转给有度成员。`from` 是回复者的手机号码。
+正文支持表情，有度文档规定超过 600 个字符的部分由服务端截取。
+
+```go
+reply := youdu.SMS(from, "已收到，谢谢")
+return smsClient.Messages.Send(ctx, youdu.ToUser("10001"), reply)
+```
+
+从有度向手机下发短信使用[应用消息回调](https://youdu.cn/doc#41-138)，由网关处理手机号列表及发送结果。
+
+#### 邮件消息
+
+使用管理后台「企业应用 → 企业邮 → 其他邮箱」中的 AppID 和 EncodingAESKey。
+有度优先使用成员账号，因此接收方请选择 `ToUser`、`ToUsers` 或 `ToEmails` 中的一种。
+`ToEmails` 仅用于邮件，每次传入 1–1000 个邮箱账号。邮件不接受部门或全员目标。
+
+```go
+mailClient, err := youdu.NewClient(baseURL, buin, mailAppID, mailAESKey)
+if err != nil {
+    return err
+}
+notice := youdu.Mail(youdu.MailNotice{
+    Action: youdu.MailNew, Subject: "本周简报", FromEmail: "editor@example.org",
+})
+return mailClient.Messages.Send(ctx, youdu.ToEmails("reader@example.org"), notice)
+```
+
+省略 `Action` 时 SDK 按新邮件处理。`Subject` 可为空。发件人同时提供 `FromUser` 和
+`FromEmail` 时只发送 `FromUser`。`SentAt` 接受 `time.Time`，转换为 Unix 秒，零值使用服务端接收时间。
+省略 `Link` 时，点击通知会进入企业邮单点登录流程。
+
+更新未读总数时使用 `MailUnread`，不传主题、发件人或链接。未读数须为非负整数，传入 0 可清零。
+
+```go
+clearUnread := youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, UnreadCount: 0})
+return mailClient.Messages.Send(ctx, youdu.ToUser("10001"), clearUnread)
+```
+
 #### 从旧版迁移
 
 统一使用 `client.Messages.Send(ctx, to, body)`。下表中的旧方法和对应的请求结构体已移除，
@@ -113,97 +190,7 @@ return client.Messages.Send(ctx, to, links)
 | `SendLinkMessage` | `youdu.Link(title, url)`，原 `action=1` 时追加 `.WithSSO()` |
 | `SendMpNewsMessage` | `youdu.News(articles...)`，用 `Article.ShowCover` 控制正文封面 |
 | `SendExLinkMessage` | `youdu.ExternalLinks(links...)` |
+| `SendSysMessage` | `youdu.System(notice)`，用 `SystemNotice.Parts` 按顺序传入 `Text` 和 `Link` |
 
 `Messages.Send` 只返回 `error`。业务失败时可用 `errors.As` 提取 `*youdu.Error`。网络中断时消息可能已经送达，
 请先核对结果再决定是否重发。SDK 默认只发送一次，注入 HTTP 客户端时请检查其重试策略。
-
-#### 其他消息类型（旧版示例）
-
-以下示例沿用旧版接口。
-
-#####  系统消息
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例系统消息
-sysMessage := &message.SysMessage{
-    ToUser: "user1|user2|user3",
-    ToDept: "deptId1|deptId2|deptId3",
-    ToAll: struct {//需要toAll时，此项必填。true：仅发送给全体在线成员，离线成员即使再上线也不会接收到该消息；false：发送给全体成员，离线成员再上线时也可以收到该消息
-        OnlyOnline bool "json:\"onlyOnline\""
-    }{
-        OnlyOnline: true,
-    },
-    MsgType: message.MsgTypeSys,
-    SysMsg: &message.SysMsgItem{
-        Title:       "title",//系统消息标题。最多允许64个字符
-        PopDuration: 5,//弹窗显示时间，0及负数弹窗不消失，正数为对应显示秒数
-        Msg: []*message.SysMsgItemMsg{//消息详细内容。系统消息内容支持(1)文本和(5)隐式链接
-            {
-                Text: &message.TextItem{
-                    Content: "content",
-                },
-                Link: &message.LinkItem{
-                    Title:  "title",
-                    Url:    "url",
-                    Action: 1,
-                },
-            },
-        },
-    },
-}
-// 发送
-yd.Message().Send(sysMessage)
-``` 
-
-#####  短信消息
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例短信消息
-smsMessage := &message.SmsMessage{
-    ToUser:  "user1|user2|user3",
-    ToDept:  "deptId1|deptId2|deptId3",
-    MsgType: message.MsgTypeSms,
-    Sms: &struct{
-        From    string `json:"from"` //发送短信的手机号码
-        Content string `json:"content"` //消息内容，支持表情，最长不超过600个字符，超出部分将自动截取
-    }{
-        From:    "from",
-        Content: "content",
-    },
-}
-// 发送
-yd.Message().Send(smsMessage)
-``` 
-
-#####  邮件消息
-
-```go
-import "github.com/addcnos/youdu/message"
-// 实例邮件消息
-mailMessage := &message.MailMessage{
-    ToUser:  "user1|user2|user3",
-    ToEmail: "email1|email2|email3",//接收成员邮件账号列表。多个接收者用竖线分隔，最多支持1000个。toUser不为空，toEmail值无效
-    MsgType: message.MsgTypeMail,
-    Mail: &struct {
-        Action      string "json:\"action\""//邮件消息类型。new: 新邮件，unread: 未读邮件数
-        Subject     string "json:\"subject\""//邮件主题。action为new时有效，可为空
-        FromUser    string "json:\"fromUser\""//发送者帐号，action为new时有效
-        FromEmail   string "json:\"fromEmail\""//发送者邮件帐号，action为new时有效。fromUser不为空，fromEmail值无效
-        Time        int    "json:\"time\""//邮件发送时间。为空默认取服务器接收到消息的时间
-        Link        string "json:\"link\""//邮件链接。action为new时有效，点此链接即可打开邮件，为空时点击邮件消息默认执行企业邮箱单点登录
-        UnreadCount int    "json:\"unreadCount\""//未读邮件数。action为unread时有效
-    }{
-        Action:      "cc",
-        Subject:     "subject",
-        FromUser:    "fromUser",
-        FromEmail:   "FromEmail",
-        Time:        1542699050,
-        Link:        "Link",
-        UnreadCount: 10,
-    },
-}
-// 发送
-yd.Message().Send(mailMessage)
-``` 
