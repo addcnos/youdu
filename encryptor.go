@@ -6,7 +6,7 @@ import (
 	"github.com/addcnos/youdu/v3/internal/crypto"
 )
 
-// Config is used by the legacy NewReceive and NewEncryptorWithConfig APIs.
+// Config is used by the legacy NewEncryptorWithConfig API.
 type Config struct {
 	Addr   string
 	Buin   int

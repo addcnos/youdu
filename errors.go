@@ -21,13 +21,6 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("code: %d, message: %s", e.Code, e.Message)
 }
 
-func newProtocolError(message string) error {
-	return &Error{
-		Code:    -1,
-		Message: message,
-	}
-}
-
 // Preserve errors.Is while exposing only sanitized causes through Unwrap.
 type redactedError struct {
 	message  string

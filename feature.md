@@ -115,3 +115,9 @@
 - [x] [验签与解密](docs/callback/README.md#验签与解密) `codec.Verify`、`codec.Decrypt`
 - [x] [解析事件](docs/callback/README.md#解析事件) `codec.Parse(query, envelope)`
 - [x] [编码应答](docs/callback/README.md#编码应答) `codec.Encode(reply)`
+
+## 应用消息回调
+
+- [x] [HTTP 接入](docs/callback/README.md#http-接入) `callback.NewHandler(codec)`
+- [x] [文本、图片、文件与短信](docs/callback/README.md#应用消息) `callback.ParseApplication(event)`
+- [x] [短信发送结果](docs/callback/README.md#短信发送结果) `callback.SMSResult(successful, failed)`

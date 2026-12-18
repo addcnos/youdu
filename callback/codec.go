@@ -144,6 +144,9 @@ type Event struct {
 	FromUser   string          `json:"fromUser,omitempty"`
 	CreateTime int64           `json:"createTime,omitempty"` // Unix seconds.
 	Raw        json.RawMessage `json:"-"`
+	// Application is populated by [NewHandler] before dispatch. When using
+	// [Codec.Parse] directly, decode it with [ParseApplication].
+	Application *ApplicationMessage `json:"-"`
 }
 
 // Parse verifies the callback before decryption and returns nil on any error.

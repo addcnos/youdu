@@ -16,3 +16,5 @@
 6. [素材管理](media/README.md)
 7. [自定义菜单](menu/README.md)
 8. [回调验签、解密与应答](callback/README.md)
+    - [应用消息回调](callback/README.md#应用消息)
+    - [短信发送结果](callback/README.md#短信发送结果)

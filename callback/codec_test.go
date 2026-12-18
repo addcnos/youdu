@@ -20,6 +20,8 @@ import (
 // Frozen independently with OpenSSL AES-256-CBC and Python hashlib.
 // Key bytes 0..31, prefix 0..15, all-zero IV, Youdu 32-byte padding.
 const (
+	otherApp     = "other"
+	nullJSON     = "null"
 	buin         = 123
 	appID        = "test-app"
 	aesKey       = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
@@ -186,7 +188,7 @@ func testTarget(t *testing.T) {
 	q, env := fixture()
 	for _, bad := range []callback.Envelope{
 		{ToBuin: buin + 1, ToApp: appID, Encrypt: env.Encrypt},
-		{ToBuin: buin, ToApp: "other", Encrypt: env.Encrypt},
+		{ToBuin: buin, ToApp: otherApp, Encrypt: env.Encrypt},
 	} {
 		assert.ErrorIs(t, c.Verify(q, bad), callback.ErrWrongTarget)
 		raw, err := c.Decrypt(bad)
@@ -196,7 +198,7 @@ func testTarget(t *testing.T) {
 		require.ErrorIs(t, err, callback.ErrWrongTarget)
 		assert.Nil(t, ev)
 	}
-	_, wrong := seal(t, "other", plaintext)
+	_, wrong := seal(t, otherApp, plaintext)
 	for _, data := range []string{wrong.Encrypt, "not-base64", "AA=="} {
 		q, env := signed(data)
 		require.NoError(t, c.Verify(q, env))
@@ -221,7 +223,7 @@ func testEnvelope(t *testing.T) {
 		`{"toBuin":0,"toBuin":123,"toApp":"test-app","encrypt":"x"}`,
 		`{"toBuin":123,"ToApp":"test-app","encrypt":"x"}`,
 		`{"toBuin":123,"toApp":"test-app","encrypt":"a","encrypt":"b"}`,
-		`{"toBuin":123,"toApp":"test-app"}`, `null`,
+		`{"toBuin":123,"toApp":"test-app"}`, nullJSON,
 	} {
 		assert.Error(t, json.Unmarshal([]byte(bad), &env))
 	}
@@ -251,7 +253,7 @@ func testIDs(t *testing.T) {
 func testInvalidEvent(t *testing.T) {
 	c := newCodec(t)
 	for _, body := range []string{
-		"", `null`, `[]`, `{}`, `{"msgType":" "}`, `{"msgType":"text"}{}`,
+		"", nullJSON, `[]`, `{}`, `{"msgType":" "}`, `{"msgType":"text"}{}`,
 		`{"msgType":"text","msgType":"auth"}`, `{"msgType":"text","MsgType":"auth"}`,
 		`{"msgType":"text","packageId":1,"packageId":2}`,
 		`{"msgType":"text","packageId":null}`, `{"msgType":"text","packageId":false}`,
@@ -310,7 +312,7 @@ func testReplies(t *testing.T) {
 	for _, bad := range []callback.Reply{
 		{},
 		callback.Failure(0, "ok"), callback.Failure(-1, " "),
-		callback.Encrypted(nil), callback.Encrypted(json.RawMessage("null")), callback.Encrypted(json.RawMessage("{")),
+		callback.Encrypted(nil), callback.Encrypted(json.RawMessage(nullJSON)), callback.Encrypted(json.RawMessage("{")),
 	} {
 		data, err = c.Encode(bad)
 		assert.Error(t, err)

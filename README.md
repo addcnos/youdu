@@ -282,6 +282,24 @@ and migration from `client.Identify`.
 Import `github.com/addcnos/youdu/v3/callback` and create one codec per
 application with its callback signing token. Reuse the codec across requests.
 
+For a message application, mount a handler on your existing HTTP server.
+Here `acceptText` durably accepts the message using its package ID for
+deduplication. Return success only after acceptance.
+
+```go
+handler := callback.NewHandler(codec)
+handler.Handle(callback.KindText, func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
+    if err := acceptText(ctx, ev.PackageID, ev.FromUser, ev.Application.Content); err != nil {
+        return callback.Reply{}, err
+    }
+    return callback.Success(), nil
+})
+mux.Handle("/youdu", handler)
+```
+
+For manual dispatch, first verify the signed envelope and then parse the
+application-specific fields.
+
 ```go
 codec, err := callback.New(buin, appID, aesKey, callbackToken)
 if err != nil {
@@ -291,13 +309,18 @@ event, err := codec.Parse(query, envelope)
 if err != nil {
     return err
 }
-fmt.Println(event.Kind, event.PackageID)
+msg, err := callback.ParseApplication(event)
+if err != nil {
+    return err
+}
+fmt.Println(event.Kind, event.PackageID, msg.MediaID)
 ```
 
 `Parse` verifies the signature and destination before decryption. Keep
 `event.Raw` private. Use `codec.Encode` after handling the event to return
 the appropriate status or encrypted result. See the
-[callback guide](docs/callback/README.md) for query parsing and replies.
+[callback guide](docs/callback/README.md) for limits, SMS reports and
+migration from `NewReceive`.
 
 ## Getting Started (v2)
 
