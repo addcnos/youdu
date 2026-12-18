@@ -66,12 +66,17 @@ func maxMessageSize(appIDLen, maxInt int) int {
 	return min(math.MaxInt32, maxFrame-headerSize-appIDLen-1)
 }
 
+// MaxMessageSize returns the largest encodable plaintext for appID.
+func MaxMessageSize(appID string) int64 {
+	return int64(maxMessageSize(len(appID), math.MaxInt))
+}
+
 // Encrypt frames a message as random prefix, byte length, body and app ID.
 func (c *Codec) Encrypt(plain []byte) (string, error) {
 	if c == nil || c.block == nil {
 		return "", errUninitialized
 	}
-	if len(plain) > maxMessageSize(len(c.appID), math.MaxInt) {
+	if int64(len(plain)) > MaxMessageSize(c.appID) {
 		return "", errors.New("youdu: message too large")
 	}
 	size := headerSize + len(plain) + len(c.appID)

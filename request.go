@@ -5,9 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 
@@ -20,25 +18,20 @@ type requestType string
 
 type NormalRequest protocol.Request
 
-const (
-	NormalRequestType requestType = "normal"
-	uploadRequestType requestType = "upload"
-)
+const NormalRequestType requestType = "normal"
 
 type requestOptions struct {
 	params          url.Values
 	body            any
 	needEncrypt     bool
 	needAccessToken bool
-	requestType     requestType
 	contentType     string
 }
 
 func newRequestOptions(opts ...requestOption) *requestOptions {
 	args := &requestOptions{
-		body:        nil,
-		params:      url.Values{},
-		requestType: NormalRequestType,
+		body:   nil,
+		params: url.Values{},
 	}
 
 	for _, opt := range opts {
@@ -94,12 +87,6 @@ func withRequestParamsKV(key, value string) requestOption {
 func withRequestAccessToken() requestOption {
 	return func(args *requestOptions) {
 		args.needAccessToken = true
-	}
-}
-
-func withRequestType(rt requestType) requestOption {
-	return func(args *requestOptions) {
-		args.requestType = rt
 	}
 }
 
@@ -163,85 +150,12 @@ func (c *Client) encodeRequestBody(opt *requestOptions) (io.Reader, error) {
 		return opt.bodyReader(opt.body)
 	}
 
-	switch opt.requestType {
-	case NormalRequestType:
-		data, err := protocol.Encode(c.codec, c.config.buin, c.config.appID, opt.body)
-		if err != nil {
-			return nil, err
-		}
-		opt.contentType = "application/json"
-		return bytes.NewReader(data), nil
-	case uploadRequestType:
-		bodyReader, err := c.uploadRequestBody(opt)
-		if err != nil {
-			return nil, err
-		}
-		return opt.bodyReader(bodyReader)
-	default:
-		return nil, errors.New("youdu sdk: unknown request type")
-	}
-}
-
-func (c *Client) uploadRequestBody(opt *requestOptions) (any, error) {
-	req := opt.body
-	uploadReq, ok := req.(UploadMediaRequest)
-	if !ok {
-		return nil, fmt.Errorf("invalid request type %T", req)
-	}
-
-	body := new(bytes.Buffer)
-	writer := multipart.NewWriter(body)
-
-	defer func() {
-		_ = writer.Close()
-	}()
-
-	if err := writer.WriteField("buin", fmt.Sprint(c.config.buin)); err != nil {
-		return nil, err
-	}
-	if err := writer.WriteField("appId", c.config.appID); err != nil {
-		return nil, err
-	}
-
-	meta := struct {
-		Type string `json:"type"`
-		Name string `json:"name"`
-	}{string(uploadReq.FileType), uploadReq.FileName}
-
-	metaBytes, err := json.Marshal(meta)
+	data, err := protocol.Encode(c.codec, c.config.buin, c.config.appID, opt.body)
 	if err != nil {
 		return nil, err
 	}
-
-	encryptedMeta, err := c.codec.Encrypt(metaBytes)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := writer.WriteField("encrypt", encryptedMeta); err != nil {
-		return nil, err
-	}
-
-	filePart, err := writer.CreateFormFile("file", uploadReq.FileName)
-	if err != nil {
-		return nil, err
-	}
-
-	fileBytes, err := io.ReadAll(uploadReq.File)
-	if err != nil {
-		return nil, fmt.Errorf("read file failed: %w", err)
-	}
-
-	encryptedFile, err := c.codec.Encrypt(fileBytes)
-	if err != nil {
-		return nil, err
-	}
-
-	if _, err := filePart.Write([]byte(encryptedFile)); err != nil {
-		return nil, err
-	}
-	opt.contentType = writer.FormDataContentType()
-	return body, nil
+	opt.contentType = "application/json"
+	return bytes.NewReader(data), nil
 }
 
 func (c *Client) sendRequest(req *legacyRequest, resp any, opts ...responseOption) error {
