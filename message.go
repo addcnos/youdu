@@ -5,46 +5,6 @@ import (
 	"net/http"
 )
 
-type InterfaceMessageRequest any
-
-var (
-	_ InterfaceMessageRequest = MessageRequest{}
-	_ InterfaceMessageRequest = TextMessageRequest{}
-	_ InterfaceMessageRequest = ImageMessageRequest{}
-	_ InterfaceMessageRequest = FileMessageRequest{}
-	_ InterfaceMessageRequest = MpNewsMessageRequest{}
-	_ InterfaceMessageRequest = LinkMessageRequest{}
-	_ InterfaceMessageRequest = ExLinkMessageRequest{}
-	_ InterfaceMessageRequest = MessageSysMessageRequest{}
-)
-
-//nolint:modernize // Keep zero-valued message fields in the legacy JSON payload.
-type MessageRequest struct {
-	// General
-	ToUser  string  `json:"toUser"`
-	ToDept  string  `json:"toDept"`
-	MsgType MsgType `json:"msgType"`
-
-	// Text, Image, File, MpNews, Link, ExLink
-	Text   MessageText     `json:"text,omitempty"`
-	Image  MessageMedia    `json:"image,omitempty"`
-	File   MessageMedia    `json:"file,omitempty"`
-	MpNews []MessageMpNews `json:"mpnews,omitempty"`
-	Link   MessageLink     `json:"link,omitempty"`
-	ExLink []MessageExLink `json:"exlink,omitempty"`
-
-	// SysMsg
-	ToAll  MessageSysMessageToAll  `json:"toAll,omitempty"`
-	SysMsg MessageSysMessageSysMsg `json:"sysMsg"`
-}
-
-type TextMessageRequest struct {
-	ToUser  string      `json:"toUser"`
-	ToDept  string      `json:"toDept"`
-	MsgType MsgType     `json:"msgType"`
-	Text    MessageText `json:"text"`
-}
-
 type ImageMessageRequest struct {
 	ToUser  string       `json:"toUser"`
 	ToDept  string       `json:"toDept"`
@@ -95,7 +55,9 @@ type PopWindowMessageRequest struct {
 	PopWindow MessagePopWindow `json:"popWindow"`
 }
 
-func (c *Client) SendMessage(ctx context.Context, request InterfaceMessageRequest) (response Response, err error) {
+// sendLegacyMessage serves the remaining typed v2 methods until their content
+// types move to MessageService.
+func (c *Client) sendLegacyMessage(ctx context.Context, request any) (response Response, err error) {
 	req, err := c.newRequest(ctx, http.MethodPost, "/cgi/msg/send",
 		withRequestBody(request), withRequestAccessToken(), withRequestEncrypt())
 	if err != nil {
@@ -106,45 +68,40 @@ func (c *Client) SendMessage(ctx context.Context, request InterfaceMessageReques
 	return
 }
 
-func (c *Client) SendTextMessage(ctx context.Context, request TextMessageRequest) (response Response, err error) {
-	request.MsgType = MsgTypeText
-	return c.SendMessage(ctx, request)
-}
-
 func (c *Client) SendImageMessage(ctx context.Context, request ImageMessageRequest) (response Response, err error) {
 	request.MsgType = MsgTypeImage
-	return c.SendMessage(ctx, request)
+	return c.sendLegacyMessage(ctx, request)
 }
 
 func (c *Client) SendFileMessage(ctx context.Context, request FileMessageRequest) (response Response, err error) {
 	request.MsgType = MsgTypeFile
-	return c.SendMessage(ctx, request)
+	return c.sendLegacyMessage(ctx, request)
 }
 
 func (c *Client) SendMpNewsMessage(ctx context.Context, request MpNewsMessageRequest) (response Response, err error) {
 	request.MsgType = MsgTypeMpNews
-	return c.SendMessage(ctx, request)
+	return c.sendLegacyMessage(ctx, request)
 }
 
 func (c *Client) SendLinkMessage(
 	ctx context.Context, request LinkMessageRequest,
 ) (response Response, err error) {
 	request.MsgType = MsgTypeLink
-	return c.SendMessage(ctx, request)
+	return c.sendLegacyMessage(ctx, request)
 }
 
 func (c *Client) SendExLinkMessage(
 	ctx context.Context, request ExLinkMessageRequest,
 ) (response Response, err error) {
 	request.MsgType = MsgTypeExLink
-	return c.SendMessage(ctx, request)
+	return c.sendLegacyMessage(ctx, request)
 }
 
 func (c *Client) SendSysMessage(
 	ctx context.Context, request MessageSysMessageRequest,
 ) (response Response, err error) {
 	request.MsgType = MsgTypeSysMsg
-	return c.SendMessage(ctx, request)
+	return c.sendLegacyMessage(ctx, request)
 }
 
 func (c *Client) SendPopWindowMessage(

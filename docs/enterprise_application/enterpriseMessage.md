@@ -1,53 +1,51 @@
 [查看所有](./README.md)
 ### 应用消息
 
-参考 [有度即时通讯服务端 API 文档 -- 企业应用 -- 发送应用消息](https://youdu.im/doc/api/c01_00003.html)
-#### 消息类型
+参考[有度服务端 API · 发送应用消息](https://youdu.cn/doc#41-137)。
 
-应用消息共有以下分类
-1. [文本消息](#文本消息)  `message.MsgTypeText`
-2. [图片消息](#图片消息)  `message.MsgTypeImage`
-3. [文件消息](#文件消息)  `message.MsgTypeFile`
-4. [图文消息](#图文消息)  `message.MsgTypeMpNews`
-5. [隐式链接](#隐式链接)  `message.MsgTypeLink`
-6. [外链消息](#外链消息)  `message.MsgTypeExtLink`
-7. [系统消息](#系统消息)  `message.MsgTypeSys`
-8. [短信消息](#短信消息)（短信网关收到的手机回复的短信）  `message.MsgTypeSms`
-9. [邮件消息](#邮件消息)  `message.MsgTypeMail`
+#### 文本消息
 
-#### 发送消息
+在 v3 中，使用 `github.com/addcnos/youdu/v3` 创建客户端。应用凭证和消息加密由 SDK 处理。
 
-消息的发送很简单，只需完成先创建消息对象，就可以调用方法进行发送
 ```go
-import 	"github.com/addcnos/youdu/message"
-// 发送
-yd.Message().Send(msg message.Message)
-```
-
-##### 文本消息
-
-你可以简单发送 
-```go
-import "github.com/addcnos/youdu/message"
-
-yd.Message().SendText(toUser, content)
-```
-
-或者
-```go
-import "github.com/addcnos/youdu/message"
-// 实例文本消息
-textMessage := &message.TextMessage{
-    ToUser: "user1|user2|user3",
-    ToDept: "deptId1|deptId2|deptId3",
-    MsgType: message.MsgTypeText,
-    Text: &message.TextItem{
-        Content: "hello world!",
-    },
+client, err := youdu.NewClient(baseURL, buin, appID, aesKey)
+if err != nil {
+    return err
 }
-// 发送
-yd.Message().Send(textMessage)
+
+to := youdu.ToUsers("10001", "10002").WithDepartments(7, 9)
+if err := client.Messages.Send(ctx, to, youdu.Text("你好"),
+    youdu.WithRequestHeader("X-Request-ID", requestID),
+); err != nil {
+    return err
+}
 ```
+
+| 发送范围 | 接收对象 |
+| --- | --- |
+| 单个成员 | `youdu.ToUser("10001")` |
+| 多个成员 | `youdu.ToUsers("10001", "10002")` |
+| 部门 | `youdu.ToDepartments(7, 9)` |
+| 成员及部门 | `youdu.ToUser("10001").WithDepartments(7)` |
+| 全组织 | `youdu.ToAll()` |
+
+每次最多指定 1000 个账号和 100 个部门。每个账号作为单独参数传入，SDK 负责拼接。
+`WithDepartments` 返回新对象，多次调用会追加部门。空列表、空白账号、含竖线的账号、
+非正部门 ID 以及给全员目标追加部门都会在取凭证前报错。
+
+正文须为非空白的 UTF-8 文本，支持表情和换行。SDK 保留原文，按有度文档，超过 600 个字符的部分由服务端截取。
+
+**从旧版迁移**　文本消息从 `SendTextMessage` 或 `SendMessage` 改用 `client.Messages.Send`。
+原来的 `TextMessageRequest`、`MessageRequest` 和 `InterfaceMessageRequest` 已移除。无需设置 `msgType`。
+方法只返回 `error`，业务失败时可用 `errors.As` 提取 `*youdu.Error`。网络中断时消息可能已经送达，
+请先核对结果再决定是否重发。SDK 默认只发送一次，注入 HTTP 客户端时请检查其重试策略。
+
+[可运行示例](../../example_message_test.go)只访问本地模拟服务。
+
+#### 其他消息类型（旧版示例）
+
+以下示例沿用旧版接口。v3 的 `Messages.Send` 目前支持文本消息。
+
 #####  图片消息
 
 ```go
