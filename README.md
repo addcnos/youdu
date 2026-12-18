@@ -135,6 +135,15 @@ to an `io.Writer` and return the same metadata. The caller closes the writer.
 The default plaintext limit is 32 MiB per file. See the
 [media guide](docs/media/README.md) for limits and migration examples.
 
+### Read a custom menu export
+
+Verify the redirect's `token` with `client.SSO.Identify(ctx, token)` and
+authorize the account for the requested `file_id`. Then call
+`client.Menus.Download(ctx, fileID, dst)` to write the decrypted ZIP.
+Use `youdu.ReadArchive(src, size, maxExpanded)` to read messages in order
+and look up attachments by ID. The [custom menu guide](docs/menu/README.md)
+shows how to set separate limits for the ZIP and its expanded contents.
+
 ### Application access tokens
 
 Reuse one client per application. Authenticated methods fetch a token on

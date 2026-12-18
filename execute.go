@@ -162,19 +162,7 @@ func (c *Client) decodeDownload(resp *http.Response, out any) error {
 	// Even a successful file can be labelled application/json. Youdu
 	// supplies encrypted metadata only for a successful download.
 	if resp.Header.Get("Encrypt") == "" {
-		const maxErrorSize = 1 << 20
-		// Keep cancellation and interrupted reads distinct from malformed JSON.
-		data, err := io.ReadAll(io.LimitReader(resp.Body, maxErrorSize+1))
-		if err != nil {
-			return err
-		}
-		if len(data) > maxErrorSize {
-			return errors.New("youdu: download error response too large")
-		}
-		if _, err := readEnvelope(bytes.NewReader(data), resp.StatusCode); err != nil {
-			return err
-		}
-		return errors.New("youdu: missing download metadata")
+		return decodeDownloadError(resp.Body, resp.StatusCode)
 	}
 	file, ok := out.(*download)
 	if !ok {
@@ -183,6 +171,22 @@ func (c *Client) decodeDownload(resp *http.Response, out any) error {
 	info, err := protocol.DecodeFile(resp.Header, resp.Body, file, c.config.fileLimit, c.codec)
 	file.info = info
 	return err
+}
+
+func decodeDownloadError(body io.Reader, status int) error {
+	const maxErrorSize = 1 << 20
+	// Keep cancellation and interrupted reads distinct from malformed JSON.
+	data, err := io.ReadAll(io.LimitReader(body, maxErrorSize+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > maxErrorSize {
+		return errors.New("youdu: download error response too large")
+	}
+	if _, err := readEnvelope(bytes.NewReader(data), status); err != nil {
+		return err
+	}
+	return errors.New("youdu: missing downloaded file")
 }
 
 func (c *Client) decodeStandard(resp *http.Response, out any) error {
