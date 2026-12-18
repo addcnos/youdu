@@ -94,11 +94,16 @@ func checkText(t *testing.T, r *http.Request, users, depts, content string) {
 	checkMessage(t, r, want)
 }
 
-// Decode the wire payload independently of the SDK's request types.
 func checkMessage(t *testing.T, r *http.Request, want map[string]any) {
 	t.Helper()
-	assert.Equal(t, http.MethodPost, r.Method)
 	assert.Equal(t, messagePath, r.URL.Path)
+	checkEncryptedPost(t, r, want)
+}
+
+// Decode the wire payload independently of the SDK's request types.
+func checkEncryptedPost(t *testing.T, r *http.Request, want map[string]any) {
+	t.Helper()
+	assert.Equal(t, http.MethodPost, r.Method)
 	assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
 	var envelope map[string]any
 	if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&envelope)) {
@@ -124,7 +129,7 @@ func checkMessage(t *testing.T, r *http.Request, want map[string]any) {
 	}
 	encoded, err := json.Marshal(got)
 	assert.NoError(t, err)
-	assert.True(t, string(encoded) == string(expected), "unexpected message payload or recipient")
+	assert.True(t, string(encoded) == string(expected), "unexpected encrypted request payload")
 }
 
 func testTextDelivery(t *testing.T) {

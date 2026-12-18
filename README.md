@@ -77,6 +77,27 @@ to notify users or departments. Both methods encrypt the request without
 fetching an access token. The SDK makes one attempt per call.
 See the [badge and popup examples](docs/enterprise_application/popWindowMessage.md).
 
+### Manage multi-user sessions
+
+Include the creator and at least two other accounts. The SDK sets the session
+type to `multi`. One-to-one conversations need no creation step.
+
+```go
+session, err := client.Sessions.Create(ctx, youdu.CreateSessionRequest{
+    Title:   "Release planning",
+    Creator: "10001",
+    Members: []string{"10001", "10002", "10003"},
+})
+if err != nil {
+    return err
+}
+```
+
+Use `client.Sessions.Get(ctx, session.ID)` to fetch the current state.
+`client.Sessions.Update` accepts a title change, member additions and removals
+in one call. Only queries are eligible for automatic retries.
+See the [session guide](docs/session_manage/README.md) for examples and migration notes.
+
 ### Application access tokens
 
 Reuse one client per application. Authenticated methods fetch a token on
