@@ -11,7 +11,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/url"
 	"slices"
 	"strings"
@@ -60,8 +62,15 @@ func New(buin int, appID, aesKey, token string) (*Codec, error) {
 // signing token, decrypted event and unencrypted reply data out of logs.
 type redacted struct{}
 
-func (redacted) String() string     { return "[REDACTED]" }
-func (r redacted) GoString() string { return r.String() }
+func (redacted) String() string         { return "[REDACTED]" }
+func (r redacted) GoString() string     { return r.String() }
+func (r redacted) LogValue() slog.Value { return slog.StringValue(r.String()) }
+
+// String and GoString alone do not cover invalid formatting verbs. Even
+// an accidental %d must not let fmt print credentials in its diagnostic.
+func (r redacted) Format(state fmt.State, _ rune) {
+	_, _ = io.WriteString(state, r.String())
+}
 
 // Envelope is the JSON body sent by Youdu. Keep Encrypt unchanged for
 // signature verification. The destination fields are outside the signature.
@@ -217,6 +226,7 @@ func messageFields(kind *string) protocol.Fields {
 	return protocol.Fields{
 		"msgType": kind,
 		KindText:  nil, KindImage: nil, KindFile: nil, KindSMS: nil,
+		passwordKey: nil, eventKind: nil,
 		// These top-level fields belong to session callbacks (41-144).
 		"msgId": nil, "sessionId": nil, "version": nil, "receiver": nil, "receivers": nil,
 		KindSessionCreate: nil, KindSessionUpdate: nil, KindAudio: nil, KindComplex: nil,

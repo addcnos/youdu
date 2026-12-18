@@ -29,7 +29,8 @@ func textEndpoint(
 
 - 仅接受 POST，包含加密信封的完整请求体上限为 1 MiB。其他方法返回 405，超限返回 413。
 - 验签失败或外层 `toBuin`、`toApp` 不匹配时返回 403。格式错误、解密失败、密文内 AppID 不匹配、事件与接收端类型不符或类型未知时返回 400。已支持却未注册的类型返回 404。
-- 返回非空错误或无效应答时，服务返回 500 并隐藏内部错误。分发前或写回应答前发现请求已取消时返回 503。有效业务应答使用 HTTP 200，具体结果由 `errcode` 表示。
+- 应用消息、会话审计和任务通知的处理函数返回错误或无效应答时，服务返回 500 并隐藏错误详情。登录验证函数返回错误时，服务用 HTTP 200 和 `errcode=-1` 表示认证服务异常。分发前或写回应答前发现请求已取消时返回 503。
+- 有效应答使用 HTTP 200。JSON 应答的结果见 `errcode`。任务通知也可选择只回复明文包 ID。
 
 ### 应用消息
 
@@ -105,6 +106,71 @@ func auditEndpoint(
 
 单聊的接收人见 `Receiver`，多人会话标识及版本见 `SessionID` 和 `Version`。消息 ID 和版本均为 `int64`。单图示例使用 `complex.image_id`，字段表使用 `image.media_id`，两者均解析为一段 `KindImage`。混排中的文本、链接、图片按原顺序保留，包括重复项。业务方应自行校验外部链接，避免记录原始审计数据。
 
+### 第三方认证回调
+
+启用[第三方认证](../enterprise_contacts/thirdAuth.md)前，先将登录回调地址挂到 `callback.NewAuthHandler`。它完成验签和解密，再同步调用业务方提供的验证函数。下例的 `check` 接收账号和用户输入的原始密码，返回账号是否存在、密码是否匹配以及调用错误。
+
+```go
+func authEndpoint(
+    codec *callback.Codec,
+    check func(context.Context, string, string) (exists, matched bool, err error),
+) http.Handler {
+    return callback.NewAuthHandler(codec, func(ctx context.Context, req *callback.AuthRequest) (callback.AuthResult, error) {
+        exists, matched, err := check(ctx, req.UserID, req.Password)
+        switch {
+        case err != nil:
+            return callback.AuthInternalError, err
+        case !exists:
+            return callback.AuthAccountNotFound, nil
+        case !matched:
+            return callback.AuthRejected, nil
+        default:
+            return callback.AuthAccepted, nil
+        }
+    })
+}
+```
+
+按[认证回调](https://youdu.cn/doc#41-148)和[全局状态码](https://youdu.cn/doc#41-127)映射认证结果。HTTP 200 表示已返回登录决策，只有 `errcode=0` 允许登录。
+
+| 验证结果 | SDK 返回值 | `errcode` |
+| --- | --- | --- |
+| 密码匹配 | `AuthAccepted, nil` | `0` |
+| 密码错误 | `AuthRejected, nil` | `300002` |
+| 账号不存在 | `AuthAccountNotFound, nil` | `300001` |
+| 校验服务异常或超时 | `AuthInternalError` 或非空错误 | `-1` |
+
+给外部校验调用设置超时并响应 `ctx` 取消。未提供验证函数、返回零值或未知结果、验证函数 panic 时，处理器都返回固定的内部错误。请求上下文已取消时返回 HTTP 503。仅在内存中校验 `req.Password`，不要记录、持久化或把它传给 `Auth.Set`。手动接入时对 `codec.Parse` 的结果调用 `callback.ParseAuth(ev)`，检查业务错误后再用 `codec.Encode(result.Reply())` 编码。发生错误时明确选择 `AuthInternalError`。
+
+### 全量覆盖完成通知
+
+[发起全量覆盖](../enterprise_contacts/organization.md#发起全量覆盖)时配置通知地址和签名 Token。用该 Token 与对应应用凭据创建 `codec`，在通知地址挂载以下处理器。仅接收 `sysOrgAssistant` 发来的 `event` 中类型为 `org_replace_all` 的结果。
+
+```go
+func jobEndpoint(
+    codec *callback.Codec,
+    record func(context.Context, *callback.JobEvent) error,
+) http.Handler {
+    return callback.NewJobHandler(codec, func(ctx context.Context, job *callback.JobEvent) (callback.Reply, error) {
+        if err := record(ctx, job); err != nil {
+            return callback.Reply{}, err
+        }
+        return job.Ack(), nil
+    })
+}
+```
+
+`record` 按 `JobID` 关联原任务，用 `PackageID` 识别同一通知的重投。`job.Succeeded()`、`Code` 和 `Message` 描述任务结果。即使任务失败，可靠记录后也要确认收到通知。记录失败时返回错误，处理器返回 HTTP 500。
+
+[有度通知文档](https://youdu.cn/doc#41-150)给出了两种应答说明。每个接收端按实际服务版本选择一种，SDK 不会自动切换或拼接。
+
+| 依据 | 业务返回值 | 实际响应体 |
+| --- | --- | --- |
+| `packageId` 字段说明 | `job.Ack(), nil` | 仅明文包 ID，保留前导零和大整数精度，无引号和换行 |
+| 回调响应段 | `callback.Success(), nil` | `{"errcode":0,"errmsg":"ok"}` |
+
+手动接入使用 `callback.ParseJob(ev)`，再用 `codec.Encode(job.Ack())` 或 `codec.Encode(callback.Success())`。明文应答使用 `text/plain; charset=utf-8`，JSON 应答使用 `application/json`。上线前应在隔离环境分别记录服务端版本、接收确认和重复投递情况。
+
 ### 从 v2 迁移
 
 原 `NewReceive`、`Receive.Decrypt`、`ReceiveRequest` 和 `ReceiveMessage` 已移除。将请求体解码到 `callback.Envelope`，结合查询参数使用下方的 `codec.Parse`，再调用 `callback.ParseApplication`。`MessageText`、`MessageMedia` 和 `MessageFile` 由 `ApplicationMessage` 统一承载。文件回调通用字段为 `MediaID`，业务若需要额外元数据，可检查 `event.Raw` 或查询素材信息。旧的 `ErrReceiveEmptyEncrypt`、`ErrReceiveEmptyData` 没有一一对应的替代值，解析失败请直接处理返回的错误。
@@ -142,7 +208,7 @@ func processCallback(
 }
 ```
 
-使用 `net/url` 和 `encoding/json`。从 HTTP 请求取得 `r.URL.RawQuery`，不要把查询串、密钥或解密正文写入日志。成功编码后，将返回的字节直接作为 JSON 响应体写出。
+使用 `net/url` 和 `encoding/json`。从 HTTP 请求取得 `r.URL.RawQuery`，不要把查询串、密钥或解密正文写入日志。按所选应答格式设置 Content-Type，直接写出返回的字节，避免二次编码。
 
 - `Kind` 对应 `msgType`。`FromUser`、`CreateTime` 表示来源账号和创建时间。`Raw` 保留完整的解密 JSON，其中可能含有登录密码。处理前应根据配置的应用和事件类型检查业务字段。
 - [应用消息](https://youdu.cn/doc#41-138)的 `packageId` 有字符串和数字两种形式。`PackageID` 统一用字符串表示，保留前导零和大整数精度。没有包 ID 的[会话事件](https://youdu.cn/doc#41-144)返回空字符串。
@@ -170,5 +236,7 @@ return codec.Decrypt(env)
 | 确认成功 | `codec.Encode(callback.Success())` |
 | 业务失败 | `codec.Encode(callback.Failure(code, publicMessage))`，错误码必须非零，说明只含可公开信息 |
 | 成功并返回加密数据 | `codec.Encode(callback.Encrypted(payload))`，传入非空、非 `null` 的 `json.RawMessage` 明文 |
+| 登录验证 | `codec.Encode(result.Reply())`，由 `callback.AuthResult` 映射全局状态码 |
+| 明文确认全量覆盖通知 | `codec.Encode(job.Ack())`，只返回当前通知的包 ID |
 
-成功时全局状态为 `errcode=0` 和 `errmsg="ok"`。只有携带业务结果时才写入 `encrypt`。零值 `callback.Reply{}`、非法 JSON 和无效失败状态会返回错误且不生成响应体。
+JSON 应答成功时全局状态为 `errcode=0` 和 `errmsg="ok"`。只有携带业务结果时才写入 `encrypt`。零值 `callback.Reply{}`、非法 JSON 和无效失败状态会返回错误且不生成响应体。

@@ -7,14 +7,16 @@ import (
 	"unicode/utf8"
 )
 
-// Reply describes a single callback response. Construct it with [Success],
-// [Failure] or [Encrypted]. The zero value cannot acknowledge a request.
+// Reply describes a single callback response. Use [Success], [Failure],
+// [Encrypted], [AuthResult.Reply] or [JobEvent.Ack]. The zero value cannot
+// acknowledge a request.
 type Reply struct {
 	redacted
-	kind    replyKind
-	code    int
-	message string
-	data    json.RawMessage
+	kind      replyKind
+	code      int
+	message   string
+	data      json.RawMessage
+	packageID string
 }
 
 type replyKind int
@@ -23,6 +25,7 @@ const (
 	success replyKind = iota + 1
 	failure
 	encrypted
+	packageAck
 )
 
 // Success acknowledges a callback with the standard global success status.
@@ -42,8 +45,9 @@ func Encrypted(data json.RawMessage) Reply {
 
 var errInvalidReply = errors.New("youdu: invalid callback reply")
 
-// Encode returns the JSON response body. Invalid replies return no bytes.
-// Only the optional business data is encrypted. The global status stays clear.
+// Encode returns the complete response body. [JobEvent.Ack] produces the
+// plaintext package ID. Other replies use JSON with an optional encrypted
+// business result. Invalid replies return no bytes.
 func (c *Codec) Encode(reply Reply) ([]byte, error) {
 	if c == nil || c.cipher == nil {
 		return nil, errUninitialized
@@ -54,6 +58,11 @@ func (c *Codec) Encode(reply Reply) ([]byte, error) {
 		Encrypt string `json:"encrypt,omitempty"`
 	}{Message: "ok"}
 	switch reply.kind {
+	case packageAck:
+		if !validPackageID(reply.packageID) {
+			return nil, errInvalidReply
+		}
+		return []byte(reply.packageID), nil
 	case success:
 	case failure:
 		if reply.code == 0 || !validText(reply.message) {

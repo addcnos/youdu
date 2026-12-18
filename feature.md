@@ -126,3 +126,8 @@
 
 - [x] [会话审计接入](docs/callback/README.md#会话审计) `callback.NewSessionHandler(codec)`
 - [x] [会话变更、单聊、多人消息、广播和系统通知](docs/callback/README.md#会话事件字段) `callback.ParseSession(event)`
+
+## 通讯录回调
+
+- [x] [第三方登录验证](docs/callback/README.md#第三方认证回调) `callback.NewAuthHandler(codec, verify)`、`callback.ParseAuth(event)`
+- [x] [全量覆盖完成通知](docs/callback/README.md#全量覆盖完成通知) `callback.NewJobHandler(codec, receive)`、`callback.ParseJob(event)`
