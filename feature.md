@@ -21,11 +21,11 @@
 
 ### 设置角标
 
-- [ ] 设置角标
+- [x] [设置角标](docs/enterprise_application/popWindowMessage.md#设置角标) `client.Messages.SetBadge(ctx, req)`
 
 ### 发送弹窗消息
 
-- [x] 发送弹窗消息 `message.go@SendPopWindowMessage`
+- [x] [发送弹窗消息](docs/enterprise_application/popWindowMessage.md#弹窗消息) `client.Messages.Popup(ctx, to, req)`
 
 ## 单点登录
 

@@ -1,4 +1,4 @@
-// Package protocol handles the standard Youdu encrypted JSON format.
+// Package protocol handles Youdu encrypted JSON envelopes.
 package protocol
 
 import (
@@ -18,15 +18,31 @@ type Request struct {
 }
 
 func Encode(codec *crypto.Codec, buin int, appID string, in any) ([]byte, error) {
-	data, err := json.Marshal(in)
-	if err != nil {
-		return nil, err
-	}
-	encrypted, err := codec.Encrypt(data)
+	encrypted, err := encryptJSON(codec, in)
 	if err != nil {
 		return nil, err
 	}
 	return json.Marshal(Request{Buin: buin, AppID: appID, Encrypt: encrypted})
+}
+
+// EncodeNotice uses the two-field envelope required by badges and popups.
+func EncodeNotice(codec *crypto.Codec, appID string, in any) ([]byte, error) {
+	encrypted, err := encryptJSON(codec, in)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		AppID      string `json:"app_id"`
+		MsgEncrypt string `json:"msg_encrypt"`
+	}{AppID: appID, MsgEncrypt: encrypted})
+}
+
+func encryptJSON(codec *crypto.Codec, in any) (string, error) {
+	data, err := json.Marshal(in)
+	if err != nil {
+		return "", err
+	}
+	return codec.Encrypt(data)
 }
 
 // Response leaves the payload unparsed until the status has been checked.
