@@ -67,25 +67,50 @@ func (h *Handler) Handle(kind string, fn HandlerFunc) {
 // Youdu may redeliver notifications. Use available package or message IDs
 // and acknowledge promptly after accepting the notification.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
+	var e endpoint
+	if h != nil {
+		e = endpoint{codec: h.codec, dispatch: h.dispatch}
 	}
-	if h == nil || h.codec == nil || h.codec.cipher == nil {
-		http.Error(w, "callback unavailable", http.StatusInternalServerError)
-		return
-	}
-	ev, status := h.readEvent(w, r)
-	if status != http.StatusOK {
-		http.Error(w, http.StatusText(status), status)
-		return
+	e.ServeHTTP(w, r)
+}
+
+func (h *Handler) dispatch(ctx context.Context, ev *Event) (Reply, int) {
+	if err := h.parse(ev); err != nil {
+		return Reply{}, http.StatusBadRequest
 	}
 	h.mu.RLock()
 	fn := h.routes[ev.Kind]
 	h.mu.RUnlock()
 	if fn == nil {
-		http.Error(w, "unhandled callback", http.StatusNotFound)
+		return Reply{}, http.StatusNotFound
+	}
+	reply, err := fn(ctx, ev)
+	if err != nil || reply.kind == packageAck {
+		return Reply{}, http.StatusInternalServerError
+	}
+	return reply, http.StatusOK
+}
+
+// Every endpoint verifies the envelope before exposing a typed callback.
+// Only job notifications can return a plaintext package acknowledgement.
+type endpoint struct {
+	codec    *Codec
+	dispatch func(context.Context, *Event) (Reply, int)
+}
+
+func (e endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if e.codec == nil || e.codec.cipher == nil {
+		http.Error(w, "callback unavailable", http.StatusInternalServerError)
+		return
+	}
+	ev, status := e.readEvent(w, r)
+	if status != http.StatusOK {
+		http.Error(w, http.StatusText(status), status)
 		return
 	}
 	ctx := r.Context()
@@ -93,12 +118,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "callback canceled", http.StatusServiceUnavailable)
 		return
 	}
-	reply, err := fn(ctx, ev)
-	if err != nil {
-		http.Error(w, "callback failed", http.StatusInternalServerError)
+	reply, status := e.dispatch(ctx, ev)
+	if status != http.StatusOK {
+		http.Error(w, http.StatusText(status), status)
 		return
 	}
-	data, err := h.codec.Encode(reply)
+	data, err := e.codec.Encode(reply)
 	if err != nil {
 		http.Error(w, "invalid reply", http.StatusInternalServerError)
 		return
@@ -107,11 +132,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "callback canceled", http.StatusServiceUnavailable)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
+	if reply.kind == packageAck {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+	} else {
+		w.Header().Set("Content-Type", "application/json")
+	}
 	_, _ = w.Write(data)
 }
 
-func (h *Handler) readEvent(w http.ResponseWriter, r *http.Request) (*Event, int) {
+func (e endpoint) readEvent(w http.ResponseWriter, r *http.Request) (*Event, int) {
 	const maxBody = 1 << 20
 	if r.ContentLength > maxBody {
 		return nil, http.StatusRequestEntityTooLarge
@@ -133,14 +163,11 @@ func (h *Handler) readEvent(w http.ResponseWriter, r *http.Request) (*Event, int
 	if json.Unmarshal(data, &env) != nil {
 		return nil, http.StatusBadRequest
 	}
-	ev, err := h.codec.Parse(q, env)
+	ev, err := e.codec.Parse(q, env)
 	if err != nil {
 		if errors.Is(err, ErrInvalidSignature) || errors.Is(err, ErrWrongTarget) {
 			return nil, http.StatusForbidden
 		}
-		return nil, http.StatusBadRequest
-	}
-	if err := h.parse(ev); err != nil {
 		return nil, http.StatusBadRequest
 	}
 	return ev, http.StatusOK

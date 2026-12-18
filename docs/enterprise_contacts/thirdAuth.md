@@ -4,7 +4,7 @@
 
 ### 设置认证信息
 
-[设置认证信息](https://youdu.cn/doc#41-148)每次修改一个账号。启用第三方认证前，先确认应用已配置登录验证回调并能正常响应。此接口只设置认证方式，单点登录身份查询仍用 `client.SSO.Identify`。
+[设置认证信息](https://youdu.cn/doc#41-148)每次修改一个账号。启用第三方认证前，先确认应用已配置[登录验证回调](../callback/README.md#第三方认证回调)并能正常响应。此接口只设置认证方式，单点登录身份查询仍用 `client.SSO.Identify`。
 
 ```go
 return client.Auth.Set(ctx, youdu.SetAuthRequest{

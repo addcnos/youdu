@@ -302,6 +302,12 @@ separate endpoint with `callback.NewSessionHandler(auditCodec)`. Register
 the original message kinds and read `ev.Session.Parts` in order. A single
 image and a mixed message can both arrive as `callback.KindComplex`.
 
+For [third-party sign-in](docs/callback/README.md#第三方认证回调), mount
+`callback.NewAuthHandler(authCodec, verify)`. Only `callback.AuthAccepted`
+with a nil error authorizes a login. For [directory replacement notifications](docs/callback/README.md#全量覆盖完成通知),
+use `callback.NewJobHandler(jobCodec, receive)` and acknowledge each receipt
+separately from the reported job outcome.
+
 For manual dispatch, first verify the signed envelope and then parse the
 application-specific fields.
 
