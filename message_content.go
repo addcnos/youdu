@@ -1,7 +1,10 @@
 package youdu
 
-// AppMessage is content accepted by [MessageService.Send]. Use [Text] to
-// construct a text message. The SDK supplies its message type and recipients.
+import "slices"
+
+// AppMessage is content accepted by [MessageService.Send]. Build one with
+// [Text], [Image], [File], [Link], [News] or [ExternalLinks]. The SDK sets
+// the message type and adds the recipients separately.
 type AppMessage interface {
 	appMessage()
 }
@@ -18,4 +21,93 @@ func (TextContent) appMessage() {}
 // messages on the server.
 func Text(content string) TextContent {
 	return TextContent{Content: content}
+}
+
+// ImageContent references an uploaded image.
+type ImageContent struct {
+	MediaID string `json:"media_id"`
+}
+
+func (ImageContent) appMessage() {}
+
+// Image creates a message from the media ID returned by an image upload.
+func Image(mediaID string) ImageContent {
+	return ImageContent{MediaID: mediaID}
+}
+
+// FileContent references an uploaded file in an application message.
+type FileContent struct {
+	MediaID string `json:"media_id"`
+}
+
+func (FileContent) appMessage() {}
+
+// File creates a message from the media ID returned by a file upload.
+func File(mediaID string) FileContent {
+	return FileContent{MediaID: mediaID}
+}
+
+// LinkContent is a titled link. By default the Youdu client opens URL directly.
+type LinkContent struct {
+	Title string
+	URL   string
+	SSO   bool
+}
+
+func (LinkContent) appMessage() {}
+
+// Link creates a link with a title of at most 64 characters.
+func Link(title, url string) LinkContent {
+	return LinkContent{Title: title, URL: url}
+}
+
+// WithSSO returns a copy that asks the Youdu client to append userName and
+// token to the URL for single sign-on. Use only with a trusted destination.
+func (l LinkContent) WithSSO() LinkContent {
+	l.SSO = true
+	return l
+}
+
+// Article is one item in [News]. Title, CoverMediaID and Content are required.
+// Youdu truncates the title, body and optional digest to 64, 600 and 120
+// characters respectively. ShowCover also displays the cover in the body.
+type Article struct {
+	Title        string
+	CoverMediaID string
+	Content      string
+	Digest       string
+	ShowCover    bool
+}
+
+// NewsContent holds articles in display order.
+type NewsContent struct {
+	Articles []Article
+}
+
+func (NewsContent) appMessage() {}
+
+// News creates a message with a copy of one to five articles.
+func News(articles ...Article) NewsContent {
+	return NewsContent{Articles: slices.Clone(articles)}
+}
+
+// ExternalLink is a link with a cover image. Title (up to 64 characters),
+// URL and CoverMediaID are required. Youdu truncates Digest to 120 characters.
+type ExternalLink struct {
+	Title        string `json:"title"`
+	URL          string `json:"url"`
+	CoverMediaID string `json:"media_id"`
+	Digest       string `json:"digest,omitempty"`
+}
+
+// ExternalLinksContent holds external links in display order.
+type ExternalLinksContent struct {
+	Links []ExternalLink
+}
+
+func (ExternalLinksContent) appMessage() {}
+
+// ExternalLinks creates a message with a copy of one to five links.
+func ExternalLinks(links ...ExternalLink) ExternalLinksContent {
+	return ExternalLinksContent{Links: slices.Clone(links)}
 }

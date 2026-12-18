@@ -10,11 +10,11 @@
 ### 发送应用消息
 
 - [x] [文本消息](docs/enterprise_application/enterpriseMessage.md#文本消息) `client.Messages.Send(ctx, to, youdu.Text("你好"))`
-- [x] 图片消息 `message.go@SendImageMessage`
-- [x] 文件消息 `message.go@SendFileMessage`
-- [x] 图文消息 `message.go@SendMpNewsMessage`
-- [x] 隐式链接 `message.go@SendLinkMessage`
-- [x] 外链消息 `message.go@SendExLinkMessage`
+- [x] [图片消息](docs/enterprise_application/enterpriseMessage.md#图片消息) `client.Messages.Send(ctx, to, youdu.Image(mediaID))`
+- [x] [文件消息](docs/enterprise_application/enterpriseMessage.md#文件消息) `client.Messages.Send(ctx, to, youdu.File(mediaID))`
+- [x] [图文消息](docs/enterprise_application/enterpriseMessage.md#图文消息) `client.Messages.Send(ctx, to, youdu.News(articles...))`
+- [x] [隐式链接](docs/enterprise_application/enterpriseMessage.md#隐式链接) `client.Messages.Send(ctx, to, youdu.Link(title, url))`
+- [x] [外链消息](docs/enterprise_application/enterpriseMessage.md#外链消息) `client.Messages.Send(ctx, to, youdu.ExternalLinks(links...))`
 - [x] 系统消息 `message.go@SendSysMessage`
 - [ ] 短信消息
 - [ ] 邮件消息
