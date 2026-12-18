@@ -41,9 +41,20 @@ func mockMessageServer() (*httptest.Server, string) {
 	if err != nil {
 		panic(err)
 	}
+	user, err := codec.Encrypt([]byte(`{"userId":"10001","name":"示例用户"}`))
+	if err != nil {
+		panic(err)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /cgi/gettoken", func(w http.ResponseWriter, _ *http.Request) {
 		writeMessageToken(w, token)
+	})
+	mux.HandleFunc("GET /cgi/user/get", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("accessToken") != "example" || r.URL.Query().Get("userId") != account {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"errcode":0,"encrypt":%q}`, user)
 	})
 	mux.HandleFunc("POST /cgi/msg/send", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("accessToken") != "example" {

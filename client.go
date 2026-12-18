@@ -9,6 +9,7 @@ type Client struct {
 	Messages MessageService
 	Sessions SessionService
 	SSO      SSOService
+	Users    UserService
 
 	config config
 	codec  *crypto.Codec
@@ -40,5 +41,6 @@ func NewClient(baseURL string, buin int, appID, aesKey string, opts ...Option) (
 	c.Messages = &messageService{client: c}
 	c.Sessions = &sessionService{client: c}
 	c.SSO = &ssoService{client: c}
+	c.Users = &userService{client: c}
 	return c, nil
 }

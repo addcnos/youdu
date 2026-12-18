@@ -37,6 +37,24 @@ if err != nil {
 The application ID and AES key configure encryption directly. The v2
 `WithEncryptor` option has been removed.
 
+### Look up users
+
+Use `client.Users.Get` with the original account ID, including any leading
+zeros. Request headers apply only to the lookup.
+
+```go
+user, err := client.Users.Get(ctx, "10001", youdu.WithRequestHeader("X-Request-ID", "lookup"))
+if err != nil {
+    return err
+}
+return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+```
+
+Use `client.Users.List(ctx, deptID)` for full profiles (`[]*youdu.User`) or
+`client.Users.ListSimple(ctx, deptID)` for summaries (`[]*youdu.UserSummary`).
+Both preserve server order. See the [directory guide](docs/enterprise_contacts/users.md)
+and [runnable example](example_user_test.go).
+
 ### Send an application message
 
 Build the recipient and content separately. The client obtains an access
