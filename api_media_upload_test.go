@@ -42,6 +42,7 @@ func TestMediaUpload(t *testing.T) {
 		}
 	})
 	t.Run("multipart", testMediaMultipart)
+	t.Run("size override", testUploadSizeOverride)
 	t.Run("limits", testMediaLimits)
 	t.Run("validation", testMediaValidation)
 	t.Run("no replay", testMediaUploadFailures)
@@ -74,13 +75,13 @@ func checkMediaToken(t *testing.T, r *http.Request, attempt int32) {
 func testMediaMultipart(t *testing.T) {
 	data := bytes.Repeat([]byte{0, 255, '\n', 1}, 8)
 	for _, tc := range []struct {
-		kind youdu.FileType
-		want string
+		build func(string, io.Reader) youdu.UploadMediaRequest
+		want  string
 	}{
-		{youdu.FileTypeImage, mediaImageKind},
-		{youdu.FileTypeFile, mediaFileField},
-		{youdu.FileTypeVoice, "voice"},
-		{youdu.FileTypeVideo, "video"},
+		{youdu.ImageUpload, mediaImageKind},
+		{youdu.FileUpload, mediaFileField},
+		{youdu.VoiceUpload, "voice"},
+		{youdu.VideoUpload, "video"},
 	} {
 		for _, size := range []int64{mediaLimit, -1} {
 			t.Run(fmt.Sprintf("%s/%d", tc.want, size), func(t *testing.T) {
@@ -96,8 +97,11 @@ func testMediaMultipart(t *testing.T) {
 					_, _ = io.WriteString(w, reply)
 				}), youdu.WithTokenProvider(&messageProvider{}), youdu.WithFileLimit(mediaLimit))
 				src := &mediaReader{Reader: iotest.DataErrReader(bytes.NewReader(data))}
-				req := uploadImage(src, size)
-				req.Type = tc.kind
+				req := tc.build(mediaName, src)
+				if size >= 0 {
+					req = req.WithSize(size)
+				}
+				assert.Equal(t, size, req.File.Size)
 				result, err := client.Media.Upload(t.Context(), req, youdu.WithRequestHeader("X-Request-ID", "upload-1"))
 				require.NoError(t, err)
 				require.NotNil(t, result)
@@ -107,6 +111,22 @@ func testMediaMultipart(t *testing.T) {
 			})
 		}
 	}
+}
+
+func testUploadSizeOverride(t *testing.T) {
+	src := strings.NewReader("data")
+	original := youdu.FileUpload("report.pdf", src)
+	sized := original.WithSize(4)
+	empty := sized.WithSize(0)
+
+	assert.Equal(t, int64(-1), original.File.Size)
+	assert.Equal(t, int64(4), sized.File.Size)
+	assert.Zero(t, empty.File.Size)
+	assert.Equal(t, youdu.FileTypeFile, sized.Type)
+	assert.Equal(t, "report.pdf", sized.File.Name)
+	assert.Same(t, src, sized.File.Reader)
+	assert.Equal(t, 4, src.Len())
+	checkUploadRejected(t, t.Context(), empty, nil)
 }
 
 func checkMediaParts(t *testing.T, r *http.Request, kind string, data []byte) {

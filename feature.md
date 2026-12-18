@@ -99,7 +99,7 @@
 
 ## 素材管理
 
-- [x] [上传素材文件](docs/media/README.md#上传素材文件) `client.Media.Upload(ctx, req)`
+- [x] [上传素材文件](docs/media/README.md#上传素材文件) `client.Media.Upload(ctx, youdu.ImageUpload("a.png", src))`
 - [x] [下载素材文件](docs/media/README.md#下载素材文件) `client.Media.Download(ctx, mediaID, dst)`
 - [x] [查询素材文件信息](docs/media/README.md#查询素材文件信息) `client.Media.Search(ctx, mediaID)`
 

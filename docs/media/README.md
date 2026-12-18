@@ -9,19 +9,35 @@
 下面将 `io.Reader` 中的图片上传，再用返回的 ID 发送应用消息。
 
 ```go
-uploaded, err := client.Media.Upload(ctx, youdu.UploadMediaRequest{
-    Type: youdu.FileTypeImage,
-    File: youdu.UploadFile{Name: "a.png", Reader: src, Size: -1},
-})
+uploaded, err := client.Media.Upload(ctx, youdu.ImageUpload("a.png", src))
 if err != nil {
     return err
 }
 return client.Messages.Send(ctx, youdu.ToUser("10001"), youdu.Image(uploaded.ID))
 ```
 
-图片、普通文件、语音和视频分别使用 `FileTypeImage`、`FileTypeFile`、`FileTypeVoice`、`FileTypeVideo`。
-`Name` 是文件显示名。SDK 从 `Reader` 当前位置开始读取，长度已知时把剩余字节数填入 `Size`。
-长度未知填 `-1`，零值表示空文件。长度不符、超过上限或读取失败时不会上传。
+| 素材 | 构造方法 |
+| --- | --- |
+| 图片 | `youdu.ImageUpload("a.png", src)` |
+| 普通文件 | `youdu.FileUpload("report.pdf", src)` |
+| 语音 | `youdu.VoiceUpload("voice.mp3", src)` |
+| 视频 | `youdu.VideoUpload("clip.mp4", src)` |
+
+四个构造函数都返回 `UploadMediaRequest`，默认长度未知。SDK 在上传时从当前位置读到 EOF。
+如果已知剩余字节数，可以用 `.WithSize(size)` 要求 SDK 校验长度。
+
+```go
+req := youdu.FileUpload("report.pdf", src).WithSize(size)
+uploaded, err := client.Media.Upload(ctx, req)
+if err != nil {
+    return err
+}
+return client.Messages.Send(ctx, youdu.ToUser("10001"), youdu.File(uploaded.ID))
+```
+
+`WithSize` 返回请求副本，原请求的长度保持不变。两者共享同一个 `Reader` 和读取位置。
+也可以直接初始化 `UploadMediaRequest`。此时 `File.Size` 的零值表示空文件，长度未知需显式填 `-1`。
+长度不符、超过上限或读取失败时不会上传。
 默认客户端不会自动重试上传。通过 `WithHTTPClient` 注入的客户端自行控制重试和重定向，可能重复上传。
 发生连接中断时，服务端可能已经收到文件。
 
@@ -67,7 +83,7 @@ SDK 会在写入前解密并验证文件名、文件大小和正文。目标从�
 
 | 旧接口 | v3 |
 | --- | --- |
-| `Client.UploadMedia` | `client.Media.Upload(ctx, req)`，将旧的 `FileType` 移入 `Type`，将 `FileName` 和 `File` 放入 `UploadFile.Name` 和 `Reader`，并填写 `Size` |
+| `Client.UploadMedia` | 按旧的 `FileType` 选择上表中的构造函数，传入 `FileName` 和 `File`，再调用 `client.Media.Upload(ctx, req)` |
 | `UploadMediaResponse.MediaID` | `MediaUploadResult.ID` |
 | `Client.SearchMedia`、`SearchMediaRequest` | `client.Media.Search(ctx, mediaID)` |
 | `SearchMediaResponse` | `*youdu.MediaInfo` |

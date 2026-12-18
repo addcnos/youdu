@@ -13,9 +13,10 @@ import (
 // MediaService manages uploaded files through [Client.Media]. Methods return
 // a nil result on error. See https://youdu.cn/doc#41-151.
 type MediaService interface {
-	// Upload encrypts the file and its metadata separately. It checks the
-	// length before contacting Youdu. The default client does not retry
-	// uploads. A client set via [WithHTTPClient] controls its own retries.
+	// Upload encrypts the file and its metadata separately. Build req with
+	// [ImageUpload], [FileUpload], [VoiceUpload] or [VideoUpload].
+	// Upload checks the length before contacting Youdu. The default client
+	// does not retry uploads. [WithHTTPClient] delegates retries to your client.
 	// Use the returned ID in a message or pass it to Search.
 	Upload(ctx context.Context, req UploadMediaRequest, opts ...RequestOption) (*MediaUploadResult, error)
 
@@ -52,10 +53,46 @@ type UploadFile struct {
 	Size   int64 // Exact byte count, including zero for an empty file. Use -1 if unknown.
 }
 
-// UploadMediaRequest pairs an uploaded file with its intended use.
+// UploadMediaRequest pairs a file with its intended use. The constructors
+// default to an unknown length. Use [UploadMediaRequest.WithSize] when known.
 type UploadMediaRequest struct {
 	Type FileType
 	File UploadFile
+}
+
+// ImageUpload prepares an image for [MediaService.Upload].
+func ImageUpload(name string, reader io.Reader) UploadMediaRequest {
+	return newUpload(FileTypeImage, name, reader)
+}
+
+// FileUpload prepares a regular file for [MediaService.Upload].
+func FileUpload(name string, reader io.Reader) UploadMediaRequest {
+	return newUpload(FileTypeFile, name, reader)
+}
+
+// VoiceUpload prepares a voice recording for [MediaService.Upload].
+func VoiceUpload(name string, reader io.Reader) UploadMediaRequest {
+	return newUpload(FileTypeVoice, name, reader)
+}
+
+// VideoUpload prepares a video for [MediaService.Upload].
+func VideoUpload(name string, reader io.Reader) UploadMediaRequest {
+	return newUpload(FileTypeVideo, name, reader)
+}
+
+func newUpload(kind FileType, name string, reader io.Reader) UploadMediaRequest {
+	return UploadMediaRequest{
+		Type: kind,
+		File: UploadFile{Name: name, Reader: reader, Size: -1},
+	}
+}
+
+// WithSize returns a copy declaring the exact number of bytes remaining in
+// the reader. Zero means an empty file and -1 restores the unknown length.
+// Both requests share the same reader and its current position.
+func (r UploadMediaRequest) WithSize(size int64) UploadMediaRequest {
+	r.File.Size = size
+	return r
 }
 
 // MediaUploadResult identifies a newly uploaded file.
