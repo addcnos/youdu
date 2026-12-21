@@ -62,13 +62,14 @@ a deadline for each call.
 
 ### Client options
 
-The default client shares a connection pool and retries a safe query at most
-once. To disable SDK retries, use `WithoutRetries()`.
+Clients share a standard HTTP client and connection pool by default. You can
+set a timeout with `WithHTTPClient` and keep the SDK's default retry policy.
+Use `WithoutRetries()` to disable SDK retries.
 
 ```go
 client, err := youdu.NewClient(baseURL, buin, appID, aesKey,
+    youdu.WithHTTPClient(&http.Client{Timeout: 10 * time.Second}),
     youdu.WithUserAgent("my-service/1.0"),
-    youdu.WithoutRetries(),
 )
 if err != nil {
     return err
@@ -284,9 +285,9 @@ matches. This protects a fresh token from a late response.
 
 ### Retry behavior
 
-- Only explicitly marked queries with replayable bodies are eligible.
-  Sending messages, deleting resources (including by GET), fetching tokens
-  and signing in get a single attempt. The default client does not follow redirects.
+- The SDK retries an eligible query at most once, including when you supply
+  an HTTP client. The request body must be replayable. The SDK never retries
+  message sends, deletions (including by GET), token requests or sign-ins.
 - By default, transport failures considered recoverable, HTTP 429 and 5xx
   responses except 501 trigger a retry after 100 ms. A valid `Retry-After`
   replaces that delay. If it exceeds one second or is invalid, the SDK returns
@@ -301,9 +302,11 @@ matches. This protects a fresh token from a late response.
   the API path (e.g. `/cgi/user/get`), the completed attempt number (1),
   the HTTP status (0 for transport errors), and an error. The error is nil
   for HTTP failures and a redacted `*youdu.Error` for rejected tokens.
-- `WithHTTPClient` delegates all retries and redirects to your client, even
-  when a policy is configured. Check its behavior before using it for writes.
-  A standalone `NewRetryableHTTPClient()` may replay writes.
+- `WithHTTPClient` preserves the supplied client's transport and redirect policy.
+  If it already retries, add `WithoutRetries()` to avoid stacking retries.
+  The SDK cannot prevent a custom client from replaying writes.
+- The default HTTP client does not follow redirects. If a custom client
+  follows a redirect, the SDK does not retry the redirected operation.
 
 ### Single sign-on
 

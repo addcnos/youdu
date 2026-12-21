@@ -17,8 +17,8 @@ import (
 // UserService manages the enterprise directory through [Client.Users].
 // Use errors.As with [Error] to inspect Youdu business errors.
 // Successful lists contain a distinct, non-nil pointer for each member.
-// The default client may retry a query once. It never retries writes.
-// A client supplied through [WithHTTPClient] controls its own retries.
+// The SDK may retry a query once. It never retries writes.
+// A custom HTTP client may perform additional retries of its own.
 // See https://youdu.cn/doc#41-147.
 type UserService interface {
 	// Get looks up a single account. Pass the original ID, including

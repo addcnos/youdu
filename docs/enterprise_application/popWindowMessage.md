@@ -57,7 +57,7 @@ return client.Messages.Popup(ctx, to, youdu.PopupRequest{
 
 两个方法都只返回 `error`。有度返回非零业务码时，可用 `errors.As` 提取 `*youdu.Error`。
 SDK 不会自动重试。写入后超时可能意味着服务端已收到请求，请先确认结果再决定是否重发。
-使用 `WithHTTPClient` 时，重试和重定向由传入的 HTTP 客户端控制。
+使用 `WithHTTPClient` 时，请检查传入客户端的重试和重定向策略，避免重复发送弹窗。
 
 原来的 `Client.SendPopWindowMessage` 已移除。将 `PopWindowMessageRequest` 的收件范围改用 `Recipient`，
 将 `MessagePopWindow` 改用 `PopupRequest`，其中 `PopMode` 改为 `Mode`。

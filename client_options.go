@@ -36,8 +36,11 @@ func WithFileLimit(n int64) Option {
 	})
 }
 
-// WithHTTPClient uses client as supplied. Its transport and redirect settings
-// own all retries, even if [WithRetryPolicy] is also supplied.
+// WithHTTPClient uses client as supplied, including its timeout, transport
+// and redirect policy. The SDK still retries eligible queries by default.
+// If client already retries requests, use [WithoutRetries] to avoid multiple
+// retry layers. Ensure client does not replay writes or forward credentials
+// to an untrusted redirect target.
 func WithHTTPClient(client *http.Client) Option {
 	return optionFunc(func(cfg *config) error {
 		if client == nil {
@@ -62,9 +65,9 @@ func WithTokenProvider(provider TokenProvider) Option {
 	})
 }
 
-// WithRetryPolicy replaces the default decision for safe queries. It cannot
-// enable retries for writes or add retries to a client set by [WithHTTPClient].
-// To disable retries entirely, use [WithoutRetries].
+// WithRetryPolicy replaces the SDK's retry decision for eligible queries,
+// including when using [WithHTTPClient]. It cannot enable retries for writes.
+// Use [WithoutRetries] to disable SDK retries.
 func WithRetryPolicy(policy RetryPolicy) Option {
 	return optionFunc(func(cfg *config) error {
 		if policy == nil {

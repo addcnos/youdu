@@ -24,9 +24,10 @@ type Client struct {
 // buin is the positive enterprise ID. appID and the Base64-encoded AES key
 // must belong to the same application.
 //
-// Clients share a default HTTP client created by [NewRetryableHTTPClient].
-// Use [WithHTTPClient] to supply your own. Options are applied in order and
-// the first error stops construction.
+// Clients share a standard HTTP client that does not follow redirects.
+// [WithHTTPClient] supplies a custom client without changing the SDK's
+// retry policy. Options are applied in order and the first error stops
+// construction.
 func NewClient(baseURL string, buin int, appID, aesKey string, opts ...Option) (*Client, error) {
 	cfg, err := newConfig(baseURL, buin, appID, opts)
 	if err != nil {

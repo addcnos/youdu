@@ -15,19 +15,19 @@ import (
 type MediaService interface {
 	// Upload encrypts the file and its metadata separately. Build req with
 	// [ImageUpload], [FileUpload], [VoiceUpload] or [VideoUpload].
-	// Upload checks the length before contacting Youdu. The default client
-	// does not retry uploads. [WithHTTPClient] delegates retries to your client.
+	// Upload checks the length before contacting Youdu. The SDK does not
+	// retry uploads. A custom HTTP client may still replay the request.
 	// The result combines the server's ID with the submitted name and the
 	// actual byte count, even if the length was unknown before upload.
 	Upload(ctx context.Context, req UploadMediaRequest, opts ...RequestOption) (*MediaInfo, error)
 
 	// Info retrieves the name and byte count without fetching the file.
-	// The default client may retry once. [WithFileLimit] does not restrict
+	// The SDK may retry once. [WithFileLimit] does not restrict
 	// the size reported by a metadata query.
 	Info(ctx context.Context, id string, opts ...RequestOption) (*MediaInfo, error)
 
 	// Download validates the metadata and the entire file before writing to
-	// dst. The default client may retry once before writing starts. A writer
+	// dst. The SDK may retry once before writing starts. A writer
 	// failure can leave partial output and is never retried. The caller owns
 	// dst. Like Upload, Download buffers the file up to [WithFileLimit].
 	Download(ctx context.Context, id string, dst io.Writer, opts ...RequestOption) (*MediaInfo, error)

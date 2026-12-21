@@ -17,7 +17,7 @@ type MenuService interface {
 	// Verify the redirect token with [SSOService.Identify] and authorize the
 	// user before calling Download. The SDK obtains its own application token.
 	//
-	// The ZIP is buffered up to [WithFileLimit]. The default client may retry
+	// The ZIP is buffered up to [WithFileLimit]. The SDK may retry
 	// once before writing starts. The caller owns dst. A write failure can
 	// leave partial output and is never retried. Use [ReadArchive] to validate
 	// and read the entries with a separate limit on expanded bytes.

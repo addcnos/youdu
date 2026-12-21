@@ -126,8 +126,9 @@ if errors.As(err, &apiErr) && apiErr.Code != 0 {
 return err
 ```
 
-- 默认客户端最多重试一次明确可重放的查询。发送、删除、认证等操作不自动重发。写入后超时请先核对结果，避免重复投递。
-- `WithoutRetries()` 关闭 SDK 的重试，`WithRetryPolicy` 只调整允许重试的调用。两者同时传入时，最后一个生效。注入 `WithHTTPClient` 后，重试和重定向由该 HTTP 客户端控制，包括直接传入 `NewRetryableHTTPClient()` 的情况。检查其对写请求的处理。
+- SDK 最多重试一次明确可重放的查询。发送、删除、认证等操作不自动重发。写入后超时请先核对结果，避免重复投递。
+- `WithHTTPClient` 保留传入客户端的超时、传输和重定向设置。SDK 的默认重试策略仍然生效。用 `WithRetryPolicy` 自定义策略，或用 `WithoutRetries()` 关闭 SDK 重试。两者同时传入时，最后一个生效。
+- v3 移除了 `NewRetryableHTTPClient`、`RetryableHTTPClientOption` 和全部 `WithRetryableHTTPClient*` 选项。只需要查询重试时，直接用 `NewClient`。如果已有客户端自行重试，传入 `youdu.WithHTTPClient(httpClient)` 和 `youdu.WithoutRetries()`，并检查客户端是否会重复发送写请求。
 - 内置凭证按客户端缓存，同一应用客户端的并发刷新会合并。`100001` 和 `100002` 使被拒绝的旧凭证失效。安全查询与传输故障共用一次重试预算，写请求直接返回错误。
 - `WithTokenProvider` 完整替换取值与缓存。按 `TokenKey{BaseURL, Buin, AppID}` 隔离，用并发安全的 `Token` 和 `Invalidate` 实现共享。仅清除仍与被拒绝值相同的令牌。详见[凭证接口](../token.go)和[重试规则](../README.md#retry-behavior)。
 

@@ -11,7 +11,7 @@ import (
 )
 
 // GroupService manages directory groups through [Client.Groups]. Group IDs
-// are strings and are distinct from session IDs. The default client retries
+// are strings and are distinct from session IDs. The SDK retries
 // failed queries at most once and never replays writes.
 // See https://youdu.cn/doc#41-149.
 type GroupService interface {

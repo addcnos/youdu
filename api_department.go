@@ -15,7 +15,7 @@ import (
 
 // DepartmentService manages the department tree through [Client.Departments].
 // The root has ID zero. Lists preserve server order and contain non-nil
-// pointers. The default client can retry queries once, but never writes.
+// pointers. The SDK can retry queries once, but never writes.
 // See https://youdu.cn/doc#41-146.
 type DepartmentService interface {
 	// List returns the specified department and its immediate children.
