@@ -23,10 +23,19 @@ func (f RequestOptionFunc) applyRequest(req *http.Request) error {
 }
 
 // WithRequestHeader sets a header for this request, replacing any previous value.
+// Host overrides the HTTP authority without changing the connection address.
+// Changing the authority disables SDK retries for this request.
 func WithRequestHeader(name, value string) RequestOption {
 	return RequestOptionFunc(func(req *http.Request) error {
 		if !validHeaderName(name) || !validHeaderValue(value) {
 			return errors.New("youdu: invalid request header")
+		}
+		if strings.EqualFold(name, "Host") {
+			if _, err := normalizeBaseURL("http://" + value); err != nil || strings.Contains(value, "/") {
+				return errors.New("youdu: invalid Host header")
+			}
+			req.Host = value
+			return nil
 		}
 		req.Header.Set(name, value)
 		return nil

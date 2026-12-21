@@ -62,19 +62,26 @@ a deadline for each call.
 
 ### Client options
 
-Clients share a standard HTTP client and connection pool by default. You can
-set a timeout with `WithHTTPClient` and keep the SDK's default retry policy.
-Use `WithoutRetries()` to disable SDK retries.
+Clients share a standard HTTP client and connection pool by default. Use
+`context.WithTimeout` to limit the entire call, including token lookup and
+any [query retry](#retry-behavior).
 
 ```go
 client, err := youdu.NewClient(baseURL, buin, appID, aesKey,
-    youdu.WithHTTPClient(&http.Client{Timeout: 10 * time.Second}),
     youdu.WithUserAgent("my-service/1.0"),
 )
 if err != nil {
     return err
 }
+
+callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+defer cancel()
+_, err = client.Users.Get(callCtx, "10001")
+return err
 ```
+
+Use `WithHTTPClient` to supply your own HTTP client. Its timeout applies
+to each HTTP call. Use `WithoutRetries()` to disable SDK retries.
 
 The client handles request encryption and response decryption internally.
 For incoming events, use [`callback.New`](docs/callback/README.md).
@@ -303,8 +310,10 @@ matches. This protects a fresh token from a late response.
   the HTTP status (0 for transport errors), and an error. The error is nil
   for HTTP failures and a redacted `*youdu.Error` for rejected tokens.
 - `WithHTTPClient` preserves the supplied client's transport and redirect policy.
-  If it already retries, add `WithoutRetries()` to avoid stacking retries.
-  The SDK cannot prevent a custom client from replaying writes.
+  With the default transport or an explicit `*http.Transport`, the SDK blocks
+  transparent replays on reused connections, including for GET deletions.
+  A custom `RoundTripper` may still replay writes. If it already retries,
+  add `WithoutRetries()` to avoid stacking retries.
 - The default HTTP client does not follow redirects. If a custom client
   follows a redirect, the SDK does not retry the redirected operation.
 
