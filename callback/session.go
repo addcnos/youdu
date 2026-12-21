@@ -75,7 +75,7 @@ type SessionPart struct {
 
 // ParseSession decodes a verified event from the message audit application.
 // It leaves ev unchanged. Unknown types, mixed payloads and malformed parts
-// return a nil result and an error. Use [ParseApplication] for app messages.
+// return a nil result and an error. Use [ParseAppMessage] for app messages.
 func ParseSession(ev *Event) (*SessionEvent, error) {
 	if ev == nil || ev.CreateTime <= 0 || (ev.Kind != KindSystem && !validText(ev.FromUser)) {
 		return nil, errInvalidEvent

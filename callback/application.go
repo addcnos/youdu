@@ -15,20 +15,20 @@ const (
 	KindSMS   = "sms"
 )
 
-// ApplicationMessage is the content of an incoming application callback.
+// AppMessage holds the text, attachment or SMS data of an incoming application message.
 // The sender, package ID and timestamp are available on the enclosing [Event].
 // See https://youdu.cn/doc#41-138.
-type ApplicationMessage struct {
+type AppMessage struct {
 	redacted
 	Content string   // Text or SMS body, including any emoji.
 	MediaID string   // Image or file identifier for downloading the attachment.
 	Mobiles []string // SMS destinations in the order supplied by Youdu.
 }
 
-// ParseApplication decodes an event returned by [Codec.Parse] for a message
-// application. It rejects session audit messages even when their kinds match.
-// An error always returns a nil message.
-func ParseApplication(ev *Event) (*ApplicationMessage, error) {
+// ParseAppMessage decodes an application message returned by [Codec.Parse].
+// It leaves ev unchanged and rejects session audit events even when their
+// kinds match. An error always returns a nil message.
+func ParseAppMessage(ev *Event) (*AppMessage, error) {
 	if ev == nil || !validText(ev.PackageID) || !validText(ev.FromUser) || ev.CreateTime <= 0 {
 		return nil, errInvalidEvent
 	}
@@ -50,7 +50,7 @@ func ParseApplication(ev *Event) (*ApplicationMessage, error) {
 	if ev.Kind == KindImage || ev.Kind == KindFile {
 		return parseAttachment(kind, data)
 	}
-	msg := new(ApplicationMessage)
+	msg := new(AppMessage)
 	content := protocol.Fields{contentKey: &msg.Content}
 	if ev.Kind == KindSMS {
 		content["mobiles"] = &msg.Mobiles
@@ -64,7 +64,7 @@ func ParseApplication(ev *Event) (*ApplicationMessage, error) {
 	return msg, nil
 }
 
-func parseAttachment(kind string, data json.RawMessage) (*ApplicationMessage, error) {
+func parseAttachment(kind string, data json.RawMessage) (*AppMessage, error) {
 	// The file example in 41-138 has a leading space, unlike the field
 	// table. Accept either spelling for files, never both in one message.
 	var id, spaced json.RawMessage
@@ -79,7 +79,7 @@ func parseAttachment(kind string, data json.RawMessage) (*ApplicationMessage, er
 		}
 		id = spaced
 	}
-	var msg ApplicationMessage
+	var msg AppMessage
 	if json.Unmarshal(id, &msg.MediaID) != nil || !validText(msg.MediaID) {
 		return nil, errInvalidEvent
 	}

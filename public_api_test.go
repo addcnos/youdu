@@ -65,7 +65,7 @@ func TestPublicAPI(t *testing.T) {
 	t.Run("callback handlers", func(t *testing.T) {
 		codec, err := callback.New(123, "example", key, "callback-token")
 		require.NoError(t, err)
-		for _, handler := range []http.Handler{callback.NewHandler(codec), callback.NewSessionHandler(codec)} {
+		for _, handler := range []http.Handler{callback.NewAppMessageHandler(codec), callback.NewSessionHandler(codec)} {
 			assert.NotNil(t, handler)
 		}
 	})

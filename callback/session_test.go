@@ -195,7 +195,7 @@ func checkSession(t *testing.T, raw, kind string, want callback.SessionEvent) *c
 	h.Handle(kind, func(_ context.Context, got *callback.Event) (callback.Reply, error) {
 		calls++
 		assert.True(t, reflect.DeepEqual(ev, got), "handler and manual events differ")
-		assert.Nil(t, got.Application)
+		assert.Nil(t, got.AppMessage)
 		return callback.Success(), nil
 	})
 	w := respond(h, request(t, q, env))
@@ -208,7 +208,7 @@ func checkSession(t *testing.T, raw, kind string, want callback.SessionEvent) *c
 
 func testSessionEndpoints(t *testing.T) {
 	c := newCodec(t)
-	app, audit := callback.NewHandler(c), callback.NewSessionHandler(c)
+	app, audit := callback.NewAppMessageHandler(c), callback.NewSessionHandler(c)
 	q, env := seal(t, appID, directText)
 	assert.Equal(t, http.StatusNotFound, respond(audit, request(t, q, env)).Code)
 	calls := 0

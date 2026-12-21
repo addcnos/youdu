@@ -11,16 +11,16 @@ import (
 	"github.com/addcnos/youdu/v3/callback"
 )
 
-func ExampleNewHandler() {
+func ExampleNewAppMessageHandler() {
 	codec, err := callback.New(buin, appID, aesKey, token)
 	if err != nil {
 		panic(err)
 	}
 
-	handler := callback.NewHandler(codec)
+	handler := callback.NewAppMessageHandler(codec)
 	handler.Handle(callback.KindText, func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
 		// In production, deduplicate and accept the notification before acknowledging it.
-		fmt.Printf("package %s received (%d bytes)\n", ev.PackageID, len(ev.Application.Content))
+		fmt.Printf("package %s received (%d bytes)\n", ev.PackageID, len(ev.AppMessage.Content))
 		return callback.Success(), nil
 	})
 	mux := http.NewServeMux()
@@ -34,7 +34,7 @@ func ExampleNewHandler() {
 	// 200
 }
 
-func ExampleParseApplication() {
+func ExampleParseAppMessage() {
 	codec, err := callback.New(buin, appID, aesKey, token)
 	if err != nil {
 		panic(err)
@@ -44,7 +44,7 @@ func ExampleParseApplication() {
 	if err != nil {
 		panic(err)
 	}
-	msg, err := callback.ParseApplication(event)
+	msg, err := callback.ParseAppMessage(event)
 	if err != nil {
 		panic(err)
 	}

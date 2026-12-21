@@ -24,19 +24,20 @@ type Handler struct {
 	routes map[string]HandlerFunc
 }
 
-// NewHandler binds an application message endpoint to codec. Use a separate
-// codec and endpoint for each application. POST bodies are limited to 1 MiB,
-// including the JSON envelope. A nil or uninitialized codec fails closed.
-func NewHandler(codec *Codec) *Handler {
+// NewAppMessageHandler sets [Event.AppMessage] before calling the registered
+// handler. Use a separate codec and endpoint for each application. POST
+// bodies are limited to 1 MiB, including the JSON envelope. A nil or
+// uninitialized codec fails closed.
+func NewAppMessageHandler(codec *Codec) *Handler {
 	return &Handler{codec: codec, parse: func(ev *Event) error {
 		var err error
-		ev.Application, err = ParseApplication(ev)
+		ev.AppMessage, err = ParseAppMessage(ev)
 		return err
 	}}
 }
 
 // NewSessionHandler binds a message audit endpoint to the audit application's
-// codec. It uses the same POST limit and signature checks as [NewHandler].
+// codec. It uses the same POST limit and signature checks as [NewAppMessageHandler].
 // Register [KindComplex] for both single images and mixed content. Register
 // [KindImage] as well for servers using the image form of the field table.
 func NewSessionHandler(codec *Codec) *Handler {

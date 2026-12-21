@@ -339,9 +339,9 @@ Here `acceptText` durably accepts the message using its package ID for
 deduplication. Return success only after acceptance.
 
 ```go
-handler := callback.NewHandler(codec)
+handler := callback.NewAppMessageHandler(codec)
 handler.Handle(callback.KindText, func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
-    if err := acceptText(ctx, ev.PackageID, ev.FromUser, ev.Application.Content); err != nil {
+    if err := acceptText(ctx, ev.PackageID, ev.FromUser, ev.AppMessage.Content); err != nil {
         return callback.Reply{}, err
     }
     return callback.Success(), nil
@@ -372,7 +372,7 @@ event, err := codec.Parse(query, envelope)
 if err != nil {
     return err
 }
-msg, err := callback.ParseApplication(event)
+msg, err := callback.ParseAppMessage(event)
 if err != nil {
     return err
 }

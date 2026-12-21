@@ -45,8 +45,8 @@ func respond(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 	return w
 }
 
-func TestApplicationHandler(t *testing.T) {
-	t.Run("same high and low level result", testApplicationMessages)
+func TestAppMessageHandler(t *testing.T) {
+	t.Run("same high and low level result", testAppMessages)
 	t.Run("SMS result", testSMSResult)
 	t.Run("redelivery", testRedelivery)
 	t.Run("invalid input", testHandlerInputs)
@@ -56,32 +56,32 @@ func TestApplicationHandler(t *testing.T) {
 	t.Run("concurrent registration", testConcurrentHandler)
 }
 
-func testApplicationMessages(t *testing.T) {
+func testAppMessages(t *testing.T) {
 	cases := []struct {
 		name, kind, body, id string
-		want                 callback.ApplicationMessage
+		want                 callback.AppMessage
 	}{
-		{"text", callback.KindText, plaintext, largeID, callback.ApplicationMessage{Content: "hello"}},
+		{"text", callback.KindText, plaintext, largeID, callback.AppMessage{Content: "hello"}},
 		{
 			"text extension", callback.KindText,
 			prefix + `"extension":7,"msgType":"text","text":{"content":"你好\ud83c\udf0f"}}`, "0007",
-			callback.ApplicationMessage{Content: "你好🌏"},
+			callback.AppMessage{Content: "你好🌏"},
 		},
 		{
 			"image", callback.KindImage, prefix + `"msgType":"image","image":{"media_id":"img"}}`, "0007",
-			callback.ApplicationMessage{MediaID: "img"},
+			callback.AppMessage{MediaID: "img"},
 		},
 		{
 			"file", callback.KindFile, prefix + `"msgType":"file","file":{"media_id":"doc"}}`, "0007",
-			callback.ApplicationMessage{MediaID: "doc"},
+			callback.AppMessage{MediaID: "doc"},
 		},
 		{
 			"file sample", callback.KindFile, prefix + `"msgType":"file","file":{" media_id":"doc"}}`, "0007",
-			callback.ApplicationMessage{MediaID: "doc"},
+			callback.AppMessage{MediaID: "doc"},
 		},
 		{
 			"sms", callback.KindSMS, smsBody, "0007",
-			callback.ApplicationMessage{Content: "验证码", Mobiles: []string{"0001", "0002"}},
+			callback.AppMessage{Content: "验证码", Mobiles: []string{"0001", "0002"}},
 		},
 	}
 	for _, tc := range cases {
@@ -90,13 +90,14 @@ func testApplicationMessages(t *testing.T) {
 			q, env := seal(t, appID, tc.body)
 			event, err := c.Parse(q, env)
 			require.NoError(t, err)
-			msg, err := callback.ParseApplication(event)
+			msg, err := callback.ParseAppMessage(event)
 			require.NoError(t, err)
+			assert.Nil(t, event.AppMessage)
 			// Keep plaintext and phone numbers out of assertion failures.
 			assert.True(t, reflect.DeepEqual(&tc.want, msg), "unexpected application message")
 			assert.Equal(t, tc.id, event.PackageID)
-			event.Application = msg
-			h := callback.NewHandler(c)
+			event.AppMessage = msg
+			h := callback.NewAppMessageHandler(c)
 			calls := 0
 			type ctxKey struct{}
 			ctx := context.WithValue(t.Context(), ctxKey{}, true)
@@ -122,9 +123,9 @@ func testApplicationMessages(t *testing.T) {
 func testSMSResult(t *testing.T) {
 	c := newCodec(t)
 	q, env := seal(t, appID, smsBody)
-	h := callback.NewHandler(c)
+	h := callback.NewAppMessageHandler(c)
 	h.Handle(callback.KindSMS, func(_ context.Context, ev *callback.Event) (callback.Reply, error) {
-		ids := ev.Application.Mobiles
+		ids := ev.AppMessage.Mobiles
 		return callback.SMSResult(ids[:1], ids[1:]), nil
 	})
 	w := respond(h, request(t, q, env))
@@ -163,7 +164,7 @@ func checkSMSReply(t *testing.T, data []byte, want string) {
 }
 
 func testRedelivery(t *testing.T) {
-	h := callback.NewHandler(newCodec(t))
+	h := callback.NewAppMessageHandler(newCodec(t))
 	q, env := fixture()
 	var ids []string
 	h.Handle(callback.KindText, func(_ context.Context, event *callback.Event) (callback.Reply, error) {
@@ -177,7 +178,7 @@ func testRedelivery(t *testing.T) {
 }
 
 func testHandlerInputs(t *testing.T) {
-	h := callback.NewHandler(newCodec(t))
+	h := callback.NewAppMessageHandler(newCodec(t))
 	calls := 0
 	h.Handle(callback.KindText, func(context.Context, *callback.Event) (callback.Reply, error) {
 		calls++
@@ -229,7 +230,7 @@ func testHandlerInputs(t *testing.T) {
 
 func testBadMessages(t *testing.T) {
 	c := newCodec(t)
-	h := callback.NewHandler(c)
+	h := callback.NewAppMessageHandler(c)
 	calls := 0
 	for _, kind := range []string{callback.KindText, callback.KindImage, callback.KindFile, callback.KindSMS, "unknown"} {
 		h.Handle(kind, func(context.Context, *callback.Event) (callback.Reply, error) {
@@ -237,7 +238,7 @@ func testBadMessages(t *testing.T) {
 			return callback.Success(), nil
 		})
 	}
-	_, err := callback.ParseApplication(nil)
+	_, err := callback.ParseAppMessage(nil)
 	require.Error(t, err)
 	for _, raw := range []string{
 		`{"fromUser":"a","msgId":123,"createTime":1,` + textBody,
@@ -273,7 +274,7 @@ func testBadMessages(t *testing.T) {
 		q, env := seal(t, appID, raw)
 		ev, err := c.Parse(q, env)
 		require.NoError(t, err)
-		msg, err := callback.ParseApplication(ev)
+		msg, err := callback.ParseAppMessage(ev)
 		assert.Error(t, err)
 		assert.True(t, msg == nil)
 		w := respond(h, request(t, q, env))
@@ -284,9 +285,9 @@ func testBadMessages(t *testing.T) {
 
 func testHandlerFailures(t *testing.T) {
 	q, env := fixture()
-	h := callback.NewHandler(newCodec(t))
+	h := callback.NewAppMessageHandler(newCodec(t))
 	assert.Equal(t, http.StatusNotFound, respond(h, request(t, q, env)).Code)
-	assert.Equal(t, http.StatusInternalServerError, respond(callback.NewHandler(nil), request(t, q, env)).Code)
+	assert.Equal(t, http.StatusInternalServerError, respond(callback.NewAppMessageHandler(nil), request(t, q, env)).Code)
 	var unconfigured callback.Handler
 	unconfigured.Handle(callback.KindText, func(context.Context, *callback.Event) (callback.Reply, error) {
 		return callback.Success(), nil
@@ -316,7 +317,7 @@ func testHandlerFailures(t *testing.T) {
 func testSynchronousHandler(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q, env := seal(t, appID, smsBody)
-		h := callback.NewHandler(newCodec(t))
+		h := callback.NewAppMessageHandler(newCodec(t))
 		release := make(chan struct{})
 		started := false
 		h.Handle(callback.KindSMS, func(context.Context, *callback.Event) (callback.Reply, error) {
@@ -346,7 +347,7 @@ func testSynchronousHandler(t *testing.T) {
 
 func testConcurrentHandler(t *testing.T) {
 	q, env := fixture()
-	h := callback.NewHandler(newCodec(t))
+	h := callback.NewAppMessageHandler(newCodec(t))
 	var count atomic.Int32
 	var wg sync.WaitGroup
 	fn := func(context.Context, *callback.Event) (callback.Reply, error) {

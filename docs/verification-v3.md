@@ -87,6 +87,6 @@ make lint
 | 7. 默认按业务操作决定重试 | [重试规则](../README.md#retry-behavior) | `TestRetryPolicy`、`TestUserStateDelete` |
 | 8. 凭证自动刷新，可替换提供方 | [凭证接口](../token.go) | `TestTokenProvider` |
 | 9. 客户端和请求选项分开，复用 `WithUserAgent` | [选项](migrate-v3.md#构造与选项) | `TestClientOptions`、`TestIdentify` |
-| 10. HTTP 处理器与独立解析、应答 | [回调示例](../callback/example_test.go) | `TestCallbackCodec`、`TestApplicationHandler`、`TestSessionEvents`、`TestBusinessCallback` |
+| 10. HTTP 处理器与独立解析、应答 | [回调示例](../callback/example_test.go) | `TestCallbackCodec`、`TestAppMessageHandler`、`TestSessionEvents`、`TestBusinessCallback` |
 | 11. 最低 Go 1.26.0 | [模块](../go.mod)与[测试矩阵](../.github/workflows/test.yml) | 最低版及 1.26.x、1.27.x 测试 |
 | 12. 固定检查工具和配置 | [工具模块](../internal/tools/go.mod)与[规则](../.golangci.yml) | `make lint` 和 [Lint 工作流](../.github/workflows/lint.yml) |
