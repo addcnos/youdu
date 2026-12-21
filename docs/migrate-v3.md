@@ -104,10 +104,10 @@ return client.Users.Update(ctx, youdu.UpdateUserRequest{
 
 `SendMessage`、`SendSessionMessage` 及其通用请求类型已移除。用 `Messages.Send(ctx, to, body)` 或 `Sessions.Send(ctx, sender, target, body)`，由内容类型决定 `msgType`。删除手填的 `MsgType` 和 `MsgType*` 常量。
 
-| 旧入口 | v3 内容构造函数，按左列顺序对应 |
+| 旧入口 | v3 消息内容写法（按左列顺序对应） |
 | --- | --- |
 | `SendTextMessage`、`SendImageMessage`、`SendFileMessage` | `Text`、`Image`、`File` |
-| `SendLinkMessage`、`SendMpNewsMessage`、`SendExLinkMessage`、`SendSysMessage` | `Link`、`News`、`ExternalLinks`、`System` |
+| `SendLinkMessage`、`SendMpNewsMessage`、`SendExLinkMessage`、`SendSysMessage` | `Link`、`News`、`ExternalLinks`、`System{...}` |
 | `SendTextSessionMessage`、`SendImageSessionMessage`、`SendFileSessionMessage` | `Text`、`Image`、`SessionFile`。上传文件后可直接使用 `media.SessionFile()`。 |
 | `SendVoiceSessionMessage`、`SendVideoSessionMessage` | `Voice`、`Video` |
 

@@ -136,15 +136,35 @@ func testCreateUser(t *testing.T) {
 	}))
 }
 
+func TestUserFieldValidationOrder(t *testing.T) {
+	c := invalidDirectoryClient(t)
+	ctx := t.Context()
+	// All three operations report invalid text before invalid department IDs.
+	email := strings.Repeat("x", 65)
+	depts := []int{-1}
+	const want = "youdu: email too long"
+
+	create := youdu.CreateUserRequest{ID: account, Email: email, DeptIDs: depts}
+	assert.EqualError(t, c.Users.Create(ctx, create), want)
+	update := youdu.UpdateUserRequest{ID: account, Email: &email, DeptIDs: depts}
+	assert.EqualError(t, c.Users.Update(ctx, update), want)
+	snapshot := youdu.UserSnapshot{ID: account, Email: email, DeptIDs: depts}
+	id, err := c.Organization.ReplaceAll(ctx, youdu.ReplaceAllRequest{Users: []youdu.UserSnapshot{snapshot}})
+	assert.EqualError(t, err, want)
+	assert.Empty(t, id)
+}
+
 func testInvalidUserWrites(t *testing.T) {
 	users := offlineUsers(t)
 	ctx := t.Context()
+	invalidState := youdu.CreateUserRequest{ID: account, State: new(youdu.UserState(2)), DeptIDs: []int{1}}
+	assert.ErrorContains(t, users.Create(ctx, invalidState), "invalid user state")
+
 	for _, req := range []youdu.CreateUserRequest{
 		{ID: account},
 		{DeptIDs: []int{1}},
 		{ID: account, DeptIDs: make([]int, 21)},
 		{ID: account, Gender: -1, DeptIDs: []int{1}},
-		{ID: account, State: new(youdu.UserState(2)), DeptIDs: []int{1}},
 		{ID: account, DeptIDs: []int{1}, ShortCode: strings.Repeat("号", 33)},
 	} {
 		assert.Error(t, users.Create(ctx, req))
