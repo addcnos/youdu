@@ -63,7 +63,7 @@ type documentedEndpoint struct {
 func testDocumentedEndpoints(t *testing.T) {
 	const count = 46
 	want := make(map[string]documentedEndpoint)
-	for line := range strings.Lines(migrationFile(t, "testdata/v3-endpoints.txt")) {
+	for line := range strings.Lines(migrationFile(t, "internal/testdata/v3-endpoints.txt")) {
 		fields := strings.Fields(line)
 		require.Len(t, fields, 4, "invalid endpoint %q", line)
 		method, path, services, tests := fields[0], fields[1], fields[2], fields[3]
