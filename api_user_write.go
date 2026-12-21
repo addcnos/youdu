@@ -58,11 +58,11 @@ func (s *userService) Create(ctx context.Context, req CreateUserRequest, opts ..
 		return errors.New("youdu: missing department list")
 	}
 	if req.State != nil && !req.State.valid() {
-		return errors.New("youdu: invalid enable state")
+		return errors.New("youdu: invalid user state")
 	}
-	fields := UpdateUserRequest{
-		ID: req.ID, Name: &req.Name, Gender: &req.Gender, Mobile: &req.Mobile, Phone: &req.Phone,
-		Email: &req.Email, DeptIDs: req.DeptIDs, ShortCode: &req.ShortCode, Attributes: req.Attributes,
+	fields := userFields{
+		id: req.ID, name: &req.Name, gender: &req.Gender, mobile: &req.Mobile, phone: &req.Phone,
+		email: &req.Email, deptIDs: req.DeptIDs, shortCode: &req.ShortCode, attributes: req.Attributes,
 	}
 	if err := fields.validate(); err != nil {
 		return err
@@ -75,7 +75,11 @@ func (s *userService) Update(ctx context.Context, req UpdateUserRequest, opts ..
 		req.DeptIDs == nil && req.ShortCode == nil && req.Attributes == nil {
 		return errors.New("youdu: missing user changes")
 	}
-	if err := req.validate(); err != nil {
+	fields := userFields{
+		id: req.ID, name: req.Name, gender: req.Gender, mobile: req.Mobile, phone: req.Phone,
+		email: req.Email, deptIDs: req.DeptIDs, shortCode: req.ShortCode, attributes: req.Attributes,
+	}
+	if err := fields.validate(); err != nil {
 		return err
 	}
 	return s.write(ctx, "/cgi/user/update", req, opts...)
@@ -114,26 +118,40 @@ func (s *userService) write(ctx context.Context, path string, body any, opts ...
 	return s.client.do(ctx, op, body, nil, opts...)
 }
 
-func (req UpdateUserRequest) validate() error {
+// userFields validates supplied values across creates, updates and organization
+// snapshots. Each operation checks its own required fields and sends its original request.
+type userFields struct {
+	id         string
+	name       *string
+	gender     *int
+	mobile     *string
+	phone      *string
+	email      *string
+	deptIDs    []int
+	shortCode  *string
+	attributes []UserAttribute
+}
+
+func (f userFields) validate() error {
 	const maxDepartments = 20
-	if !validUserID(req.ID) {
+	if !validUserID(f.id) {
 		return errors.New("youdu: invalid user ID")
 	}
-	if req.Gender != nil && *req.Gender != 0 && *req.Gender != 1 {
+	if f.gender != nil && *f.gender != 0 && *f.gender != 1 {
 		return errors.New("youdu: invalid gender")
 	}
-	if err := req.validateText(); err != nil {
+	if err := f.validateText(); err != nil {
 		return err
 	}
-	if len(req.DeptIDs) > maxDepartments {
+	if len(f.deptIDs) > maxDepartments {
 		return errors.New("youdu: too many departments")
 	}
-	for _, id := range req.DeptIDs {
+	for _, id := range f.deptIDs {
 		if id < 0 {
 			return errors.New("youdu: negative department ID")
 		}
 	}
-	for _, attr := range req.Attributes {
+	for _, attr := range f.attributes {
 		if !validMessageField(attr.Name) || !utf8.ValidString(attr.Value) {
 			return errors.New("youdu: invalid user attribute")
 		}
@@ -141,20 +159,20 @@ func (req UpdateUserRequest) validate() error {
 	return nil
 }
 
-func (req UpdateUserRequest) validateText() error {
+func (f userFields) validateText() error {
 	const maxShortCode = 32
-	for _, v := range []*string{req.Name, req.Mobile, req.Phone, req.Email, req.ShortCode} {
+	for _, v := range []*string{f.name, f.mobile, f.phone, f.email, f.shortCode} {
 		if v != nil && !utf8.ValidString(*v) {
 			return errors.New("youdu: invalid user field encoding")
 		}
 	}
-	if req.Name != nil && utf8.RuneCountInString(*req.Name) > maxUserFieldLength {
+	if f.name != nil && utf8.RuneCountInString(*f.name) > maxUserFieldLength {
 		return errors.New("youdu: user name too long")
 	}
-	if req.Email != nil && utf8.RuneCountInString(*req.Email) > maxUserFieldLength {
+	if f.email != nil && utf8.RuneCountInString(*f.email) > maxUserFieldLength {
 		return errors.New("youdu: email too long")
 	}
-	if req.ShortCode != nil && utf8.RuneCountInString(*req.ShortCode) > maxShortCode {
+	if f.shortCode != nil && utf8.RuneCountInString(*f.shortCode) > maxShortCode {
 		return errors.New("youdu: short code too long")
 	}
 	return nil

@@ -115,8 +115,8 @@ func validateDepartmentTree(parents map[int]int) error {
 }
 
 func (u *UserSnapshot) validate(parents map[int]int) error {
-	fields := UpdateUserRequest{
-		ID: u.ID, Name: &u.Name, Gender: &u.Gender, Mobile: &u.Mobile, Phone: &u.Phone, Email: &u.Email, DeptIDs: u.DeptIDs,
+	fields := userFields{
+		id: u.ID, name: &u.Name, gender: &u.Gender, mobile: &u.Mobile, phone: &u.Phone, email: &u.Email, deptIDs: u.DeptIDs,
 	}
 	if err := fields.validate(); err != nil {
 		return err
