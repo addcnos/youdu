@@ -8,7 +8,7 @@ switching an account to third-party authentication.
 
 ## Handle login requests
 
-Create a [callback codec](../callback/README.md) for the
+Create a [callback codec](../callbacks/README.md#create-a-codec) for the
 authentication application. Supply your own `check` function with a timeout.
 It must honor cancellation and return whether the account exists and
 whether the password matches.

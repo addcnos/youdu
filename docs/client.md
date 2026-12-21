@@ -92,5 +92,5 @@ the built-in cache and refresh logic.
   if the cached value still matches, so a late response cannot evict a newer token.
 
 Both methods must support concurrent callers. Keep tokens out of errors and logs.
-[SSO identity tokens](auth/sso.md) and [callback signing tokens](callback/README.md)
+[SSO identity tokens](auth/sso.md) and [callback signing tokens](callbacks/README.md)
 serve different purposes.

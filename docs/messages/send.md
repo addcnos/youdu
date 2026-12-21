@@ -94,4 +94,4 @@ return client.Messages.Send(ctx, to, cards)
 ```
 
 See also [system, SMS and mail notifications](notifications.md),
-[badges and popups](popup.md) and [incoming messages](../callback/README.md#应用消息).
+[badges and popups](popup.md) and [incoming messages](../callbacks/messages.md).

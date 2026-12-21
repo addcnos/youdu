@@ -91,7 +91,7 @@ return client.Users.Update(ctx, youdu.UpdateUserRequest{
 
 Nil pointers and slices omit fields. `new(0)` sends a numeric zero.
 An empty non-nil `DeptIDs` or `Attributes` slice sends an empty array
-on update. On creation empty attributes are omitted. Check [server compatibility](../verification-v3.md#待核实的协议差异)
+on update. On creation empty attributes are omitted. Check [server compatibility](../reference/compatibility.md#directory)
 before relying on an empty array to clear data. `ShortCode` accepts up to
 32 characters on Youdu 2023.3.1 or later.
 

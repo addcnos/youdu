@@ -11,7 +11,7 @@
     <p>The most elegant Go SDK for the <a href="https://youdu.cn/doc#41-135">Youdu (有度) SDK</a>.</p>
 </div>
 
-[Go reference](https://pkg.go.dev/github.com/addcnos/youdu/v3) · [Guides (中文)](docs/README.md) · [API coverage](feature.md) · [Migrate from v2](docs/migrate-v3.md)
+[Go reference](https://pkg.go.dev/github.com/addcnos/youdu/v3) · [Guides (中文)](docs/README.md) · [API coverage](feature.md) · [Migrate from v2](docs/migration/v2-to-v3.md)
 
 ## Features
 
@@ -84,7 +84,7 @@ The [guides](docs/README.md) include Go examples and explanations in Chinese.
 | Manage the directory | [Users](docs/contacts/users.md) · [Departments](docs/contacts/departments.md) · [Groups](docs/contacts/groups.md) · [Full replacement](docs/contacts/organization.md) |
 | Authenticate users | [Single sign-on](docs/auth/sso.md) · [Third-party authentication](docs/auth/third-party.md) |
 | Work with files | [Upload and download media](docs/media/files.md) · [Read chat archives](docs/media/archives.md) |
-| Receive callbacks | [HTTP handlers](docs/callback/README.md#http-接入) · [Application messages](docs/callback/README.md#应用消息) · [Session audits](docs/callback/README.md#会话审计) · [Sign-in](docs/callback/README.md#第三方认证回调) · [Directory jobs](docs/callback/README.md#全量覆盖完成通知) |
+| Receive callbacks | [HTTP handlers](docs/callbacks/README.md) · [Application messages](docs/callbacks/messages.md) · [Session audits](docs/callbacks/sessions.md) · [Sign-in](docs/auth/third-party.md#handle-login-requests) · [Directory jobs](docs/contacts/organization.md#receive-completion-notifications) |
 | Configure the client | [Request options](docs/client.md#set-request-options) · [Access tokens](docs/client.md#access-tokens) · [Errors and retries](docs/errors.md) |
 
 ## License

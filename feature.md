@@ -1,6 +1,6 @@
 # 有度服务端 API 覆盖表
 
-[快速开始](README.md#quick-start) · [迁移指南](docs/migrate-v3.md) · [验证记录与已知限制](docs/verification-v3.md)
+[快速开始](README.md#quick-start) · [迁移指南](docs/migration/v2-to-v3.md) · [验证记录与已知限制](docs/reference/verification.md)
 
 有度 Go SDK v3 覆盖 **46 条主动请求路径**。以 [v2 基线](https://github.com/addcnos/youdu/tree/386068a892e6cf50d64da49d62fa51886bae5955) 的 34 条为起点，表中标有**新增**的 12 条为 v3 补齐的路径。点击操作名查看用法。测试使用模拟服务，真实部署的兼容性见验证记录。
 
@@ -104,11 +104,11 @@
 
 ## 回调
 
-四类回调使用独立的接收地址。共用的[验签、解析和应答](docs/callback/README.md#验签与解密)由 `TestCallbackCodec` 覆盖。接收回调不计入主动请求。
+四类回调使用独立的接收地址。共用的[验签、解析和应答](docs/callbacks/README.md)由 `TestCallbackCodec` 覆盖。接收回调不计入主动请求。
 
 | 事件与示例 | HTTP 处理器 | 手动解析 | 回归测试 |
 | --- | --- | --- | --- |
-| [应用消息](docs/callback/README.md#应用消息)与[短信发送结果](docs/callback/README.md#短信发送结果) | `callback.NewAppMessageHandler` | `callback.ParseAppMessage` | `TestAppMessageHandler` |
-| [会话审计](docs/callback/README.md#会话审计) | `callback.NewSessionHandler` | `callback.ParseSession` | `TestSessionEvents` |
-| [第三方登录认证](docs/callback/README.md#第三方认证回调) | `callback.NewAuthHandler` | `callback.ParseAuth` | `TestBusinessCallback` |
-| [全量覆盖完成通知](docs/callback/README.md#全量覆盖完成通知) | `callback.NewJobHandler` | `callback.ParseJob` | `TestBusinessCallback` |
+| [应用消息](docs/callbacks/messages.md)与[短信发送结果](docs/callbacks/messages.md#report-sms-delivery) | `callback.NewAppMessageHandler` | `callback.ParseAppMessage` | `TestAppMessageHandler` |
+| [会话审计](docs/callbacks/sessions.md) | `callback.NewSessionHandler` | `callback.ParseSession` | `TestSessionEvents` |
+| [第三方登录认证](docs/auth/third-party.md#handle-login-requests) | `callback.NewAuthHandler` | `callback.ParseAuth` | `TestBusinessCallback` |
+| [全量覆盖完成通知](docs/contacts/organization.md#receive-completion-notifications) | `callback.NewJobHandler` | `callback.ParseJob` | `TestBusinessCallback` |

@@ -1,6 +1,6 @@
 # Replace the directory and track the job
 
-[All guides](../README.md) · [Callback setup](../callback/README.md) · [Youdu API](https://youdu.cn/doc#41-150)
+[All guides](../README.md) · [Callback setup](../callbacks/README.md) · [Youdu API](https://youdu.cn/doc#41-150)
 
 > [!WARNING]
 > A full replacement can remove users and departments missing from the snapshot.
@@ -66,7 +66,7 @@ confirms replacement. Review `job.Description` for personal data before logging 
 
 ## Receive completion notifications
 
-Create a [codec](../callback/README.md) using the signing token
+Create a [codec](../callbacks/README.md#create-a-codec) using the signing token
 configured on the job. Mount the handler at the URL provided in the request.
 It accepts `org_replace_all` events from `sysOrgAssistant`.
 
@@ -88,7 +88,7 @@ In `record`, use `JobID` to find the job and `PackageID` to deduplicate
 redeliveries. The notification's `Succeeded()` checks its business code
 for zero. Store the outcome even if the job failed, then acknowledge receipt.
 
-Select **one** reply format for your [server version](../verification-v3.md#待核实的协议差异).
+Select **one** reply format for your [server version](../reference/compatibility.md#callbacks).
 `event.Ack()` sends the plain package ID. If the server expects a JSON
 success envelope, return `callback.Success(), nil` instead. Recording failures
 return HTTP 500. An acknowledgment only confirms receipt of the notification.

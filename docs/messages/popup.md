@@ -54,5 +54,5 @@ return client.Messages.Popup(ctx, to, youdu.PopupRequest{
 | `Mode` | Uses application settings unless you select `PopupModeBrowser` or `PopupModeWindow`. |
 | `NoticeID` | Identifies a notification so Youdu can suppress duplicates. |
 
-Mailbox addresses are invalid. [Check server support](../verification-v3.md#待核实的协议差异)
+Mailbox addresses are invalid. [Check server support](../reference/compatibility.md#messaging)
 before using `ToAll()` for popups.

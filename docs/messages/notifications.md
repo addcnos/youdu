@@ -29,7 +29,7 @@ the duration unchanged while the SDK sends the notice.
 
 For an organization-wide notice, explicitly select `youdu.ToAll()`.
 The default audience includes offline users. `OnlyOnline: true` is valid
-only for this audience. [Check your server's handling of the field](../verification-v3.md#待核实的协议差异)
+only for this audience. [Check your server's handling of the field](../reference/compatibility.md#messaging)
 before relying on it to exclude anyone.
 
 ## Forward an SMS reply
@@ -43,7 +43,7 @@ return smsClient.Messages.Send(ctx, youdu.ToUser("10001"), reply)
 ```
 
 Youdu may truncate the reply to 600 characters. For messages going from
-Youdu to phones, [handle the SMS callback](../callback/README.md#应用消息).
+Youdu to phones, [handle the SMS callback](../callbacks/messages.md#report-sms-delivery).
 
 ## Announce new mail
 

@@ -53,5 +53,5 @@ with the matching media type first.
 
 The SDK checks the sender, target and content before token lookup.
 It never retries sends. If a connection fails, confirm delivery before
-resending. See [message compatibility](../verification-v3.md#待核实的协议差异)
+resending. See [message compatibility](../reference/compatibility.md#messaging)
 for links and articles.

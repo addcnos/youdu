@@ -99,4 +99,4 @@ fragments, `ctx` is the current request's `context.Context` with a deadline.
 Unless a page says otherwise, each fragment belongs in a function that returns
 `error`. Replace example IDs with your own values.
 
-Next, [choose recipients and content](messages/send.md) or [receive replies](callback/README.md#应用消息).
+Next, [choose recipients and content](messages/send.md) or [receive replies](callbacks/messages.md).
