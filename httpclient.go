@@ -23,19 +23,38 @@ var defaultHTTPClient = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
+// Guard each transport attempt, including redirect hops. Keep the original
+// request intact for the client's redirect policy and SDK query retries.
+type singleAttemptTransport struct{ http.RoundTripper }
+
+func (t singleAttemptTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	r := req.WithContext(req.Context())
+	r.GetBody = nil
+	if r.Body == nil || r.Body == http.NoBody {
+		// A non-rewindable empty body prevents net/http from replaying GET
+		// writes on a reused connection when the response is lost.
+		r.Body = io.NopCloser(http.NoBody)
+	}
+	return t.RoundTripper.RoundTrip(r)
+}
+
+func (c *Client) doHTTP(req *http.Request) (*http.Response, error) {
+	// Share the connection pool without modifying a caller-owned client.
+	client := *c.config.httpClient
+	switch transport := client.Transport.(type) {
+	case nil:
+		client.Transport = singleAttemptTransport{http.DefaultTransport}
+	case *http.Transport:
+		client.Transport = singleAttemptTransport{transport}
+	}
+	return client.Do(req)
+}
+
 // Transport, HTTP and application failures share one retry budget.
 func (c *Client) send(req *http.Request, op operation, out any) error {
 	hasBody := req.Body != nil && req.Body != http.NoBody
 	getBody := req.GetBody
 	op.replayable = op.replayable && op.path != "" && (!hasBody || getBody != nil)
-	if c.config.httpClient == defaultHTTPClient {
-		// Prevent net/http from replaying even an empty GET on a reused
-		// connection. Only this layer can decide whether a replay is safe.
-		req.GetBody = nil
-		if !hasBody {
-			req.Body = io.NopCloser(http.NoBody)
-		}
-	}
 	if op.decode == nil {
 		op.decode = c.decodeStandard
 	}
@@ -76,7 +95,7 @@ func (c *Client) attempt(req *http.Request, op operation, out any) (*time.Durati
 	if op.replayable && c.config.httpClient.Jar != nil {
 		req = req.Clone(req.Context())
 	}
-	resp, err := c.config.httpClient.Do(req)
+	resp, err := c.doHTTP(req)
 	if err != nil {
 		// A redirect can lead to a different operation. Do not replay a
 		// rejected redirect or a transport failure at the new endpoint.

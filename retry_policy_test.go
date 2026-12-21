@@ -42,17 +42,49 @@ func retryClient(t *testing.T, baseURL string, opts ...Option) *Client {
 func TestRetryPolicy(t *testing.T) {
 	t.Run("public operations", func(t *testing.T) { testRetryOperations(t, false) })
 	t.Run("public operations with custom client", func(t *testing.T) { testRetryOperations(t, true) })
+	t.Run("lost delete response", testDeleteDisconnect)
 	t.Run("eligibility and budget", testRetryBudget)
 	t.Run("cancel during backoff", testRetryCancel)
 	t.Run("body replay", testRetryBody)
 	t.Run("transport error", testRetryTransport)
 	t.Run("changed target", testRetryTarget)
 	t.Run("redirect", testRetryRedirect)
+	t.Run("redirect with body", testRetryRedirectBody)
 	t.Run("cookie refresh", testRetryCookies)
 	t.Run("nil policy", func(t *testing.T) {
 		_, err := newConfig("https://youdu.invalid", 123, "test-app", []Option{WithRetryPolicy(nil)})
 		require.Error(t, err)
 	})
+}
+
+func testDeleteDisconnect(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts []Option
+	}{
+		{"default", nil},
+		{"timeout", []Option{WithHTTPClient(&http.Client{Timeout: time.Second})}},
+		{"transport", []Option{WithHTTPClient(&http.Client{Transport: &http.Transport{}}), WithoutRetries()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var deletes atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Empty(t, r.TransferEncoding)
+				if r.URL.Path == "/cgi/dept/delete" && deletes.Add(1) == 1 {
+					// The deletion succeeded, but the connection closed before the reply.
+					panic(http.ErrAbortHandler)
+				}
+				assert.NoError(t, json.NewEncoder(w).Encode(testEnvelope{}))
+			}))
+			defer server.Close()
+			c := retryClient(t, server.URL, tc.opts...)
+			// Warm up the connection so net/http considers replaying an empty GET.
+			require.NoError(t, c.Messages.SetBadge(t.Context(), BadgeRequest{Account: "alice"}))
+			err := c.Departments.Delete(t.Context(), 22)
+			assert.Error(t, err)
+			assert.EqualValues(t, 1, deletes.Load())
+		})
+	}
 }
 
 func TestWithoutRetries(t *testing.T) {
@@ -206,8 +238,6 @@ func testRetryRedirect(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == retryQuery().path {
 					queries.Add(1)
-					// Isolate SDK retries from net/http's own retry on a reused connection.
-					w.Header().Set("Connection", "close")
 					http.Redirect(w, r, "/other", http.StatusFound)
 					return
 				}
@@ -236,11 +266,34 @@ func testRetryRedirect(t *testing.T) {
 	}
 }
 
+func testRetryRedirectBody(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodPost, r.Method)
+		n, err := io.Copy(io.Discard, r.Body)
+		assert.NoError(t, err)
+		assert.Positive(t, n)
+		if calls.Add(1) == 1 {
+			http.Redirect(w, r, "/other", http.StatusTemporaryRedirect)
+			return
+		}
+		assert.Equal(t, "/other", r.URL.Path)
+		assert.NoError(t, json.NewEncoder(w).Encode(testEnvelope{}))
+	}))
+	defer server.Close()
+	hc := server.Client()
+	transport := hc.Transport
+	c := retryClient(t, server.URL, WithHTTPClient(hc))
+	require.NoError(t, c.Messages.SetBadge(t.Context(), BadgeRequest{Account: "alice"}))
+	assert.EqualValues(t, 2, calls.Load())
+	assert.Same(t, transport, hc.Transport)
+}
+
 func testRetryTarget(t *testing.T) {
-	for _, mutate := range []RequestOptionFunc{
-		func(r *http.Request) error { r.URL.Path = "/cgi/group/delete"; return nil },
-		func(r *http.Request) error { r.Host = "other.invalid"; return nil },
-		func(r *http.Request) error { r.Method = http.MethodPost; return nil },
+	for _, mutate := range []RequestOption{
+		RequestOptionFunc(func(r *http.Request) error { r.URL.Path = "/cgi/group/delete"; return nil }),
+		WithRequestHeader("Host", "other.invalid"),
+		RequestOptionFunc(func(r *http.Request) error { r.Method = http.MethodPost; return nil }),
 	} {
 		var calls atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

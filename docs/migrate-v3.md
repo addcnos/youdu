@@ -66,6 +66,8 @@ return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 
 查询使用 `lookup/1`，发送恢复 `directory/1`。账号和群 ID 按字符串传递，保留前导零。SDK 负责 URL 编码。
 
+反向代理需要指定虚拟主机时，使用 `youdu.WithRequestHeader("Host", "directory.example.org:8443")`。它设置本次请求的 `http.Request.Host`，连接地址仍取自 `baseURL`。改变 Host 后，SDK 会关闭本次请求的自动重试。
+
 ## 旧方法对照
 
 下表省略 `client.` 前缀。完整的方法、路径、示例和回归测试见[功能表](../feature.md)。
@@ -127,7 +129,8 @@ return err
 ```
 
 - SDK 最多重试一次明确可重放的查询。发送、删除、认证等操作不自动重发。写入后超时请先核对结果，避免重复投递。
-- `WithHTTPClient` 保留传入客户端的超时、传输和重定向设置。SDK 的默认重试策略仍然生效。用 `WithRetryPolicy` 自定义策略，或用 `WithoutRetries()` 关闭 SDK 重试。两者同时传入时，最后一个生效。
+- 用 `context.WithTimeout` 限制整个调用的耗时，包含获取凭证和查询重试。`WithHTTPClient` 保留传入客户端的超时、传输和重定向设置。使用默认传输或显式传入 `*http.Transport` 时，SDK 会阻止复用连接断开后透明重发 GET 删除等请求。
+- SDK 的默认重试策略仍然生效。用 `WithRetryPolicy` 自定义策略，或用 `WithoutRetries()` 关闭 SDK 重试。两者同时传入时，最后一个生效。
 - v3 移除了 `NewRetryableHTTPClient`、`RetryableHTTPClientOption` 和全部 `WithRetryableHTTPClient*` 选项。只需要查询重试时，直接用 `NewClient`。如果已有客户端自行重试，传入 `youdu.WithHTTPClient(httpClient)` 和 `youdu.WithoutRetries()`，并检查客户端是否会重复发送写请求。
 - 内置凭证按客户端缓存，同一应用客户端的并发刷新会合并。`100001` 和 `100002` 使被拒绝的旧凭证失效。安全查询与传输故障共用一次重试预算，写请求直接返回错误。
 - `WithTokenProvider` 完整替换取值与缓存。按 `TokenKey{BaseURL, Buin, AppID}` 隔离，用并发安全的 `Token` 和 `Invalidate` 实现共享。仅清除仍与被拒绝值相同的令牌。详见[凭证接口](../token.go)和[重试规则](../README.md#retry-behavior)。

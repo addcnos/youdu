@@ -71,9 +71,11 @@ func TestIdentify(t *testing.T) {
 			assert.Empty(t, r.Header.Get("Authorization"))
 			assert.Zero(t, r.ContentLength)
 			if n == 1 {
+				assert.Equal(t, "login.example.org:9443", r.Host)
 				assert.Equal(t, "first", r.Header.Get("X-Trace"))
 				assert.Equal(t, "override", r.UserAgent())
 			} else {
+				assert.NotEqual(t, "login.example.org:9443", r.Host)
 				assert.Empty(t, r.Header.Get("X-Trace"))
 				assert.Equal(t, "client-default", r.UserAgent())
 			}
@@ -85,6 +87,8 @@ func TestIdentify(t *testing.T) {
 		agent := youdu.WithUserAgent("client-default")
 		c := newSSOClient(t, server.URL+"/proxy/a%2Fb/", agent)
 		opts := []youdu.RequestOption{
+			youdu.WithRequestHeader("Host", "first.example.org"),
+			youdu.WithRequestHeader("hOsT", "login.example.org:9443"),
 			youdu.WithRequestHeader("X-Trace", "first"),
 			agent,
 			youdu.WithUserAgent("override"),
@@ -305,6 +309,10 @@ func testIdentifyRequestErrors(t *testing.T) {
 	require.Error(t, err)
 	_, err = c.SSO.Identify(t.Context(), identifyToken, youdu.WithRequestHeader("bad header", "value"))
 	require.Error(t, err)
+	for _, host := range []string{"", "bad host", "user@example.org", "example.org/path", "example.org:65536"} {
+		_, err = c.SSO.Identify(t.Context(), identifyToken, youdu.WithRequestHeader("Host", host))
+		require.Error(t, err)
+	}
 	for _, opt := range []youdu.RequestOption{
 		youdu.RequestOptionFunc(nil),
 		youdu.WithUserAgent(" "),

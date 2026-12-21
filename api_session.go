@@ -6,11 +6,14 @@ import (
 	"net/http"
 	"net/url"
 	"unicode/utf8"
+
+	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
 // SessionService manages multi-user sessions and sends direct and session
 // messages through [Client.Sessions]. Create, Get and Update return the
-// session reported by Youdu or a nil result on error.
+// session reported by Youdu or a nil result on error. Get and Update reject
+// responses with a session ID that differs from the requested ID.
 // Use errors.As to inspect a nonzero Youdu status as an [Error].
 // See https://youdu.cn/doc#41-142.
 type SessionService interface {
@@ -102,7 +105,7 @@ func (s *sessionService) Create(
 		Type SessionType `json:"type"`
 	}{CreateSessionRequest: req, Type: SessionTypeMulti}
 	op := operation{method: http.MethodPost, path: "/cgi/session/create", accessToken: true}
-	return s.do(ctx, op, body, opts...)
+	return s.do(ctx, op, "", body, opts...)
 }
 
 func (s *sessionService) Get(ctx context.Context, id string, opts ...RequestOption) (*Session, error) {
@@ -110,7 +113,7 @@ func (s *sessionService) Get(ctx context.Context, id string, opts ...RequestOpti
 		return nil, errors.New("youdu: invalid session ID")
 	}
 	op := operation{method: http.MethodGet, path: "/cgi/session/get", accessToken: true, replayable: true}
-	return s.do(ctx, op, url.Values{"sessionId": {id}}, opts...)
+	return s.do(ctx, op, id, url.Values{"sessionId": {id}}, opts...)
 }
 
 func (s *sessionService) Update(
@@ -132,7 +135,7 @@ func (s *sessionService) Update(
 		return nil, err
 	}
 	op := operation{method: http.MethodPost, path: "/cgi/session/update", accessToken: true}
-	return s.do(ctx, op, req, opts...)
+	return s.do(ctx, op, req.ID, req, opts...)
 }
 
 // Check additions and removals together so an account cannot be in both.
@@ -152,13 +155,22 @@ func sessionMembers(lists ...[]string) (map[string]bool, error) {
 	return seen, nil
 }
 
-func (s *sessionService) do(ctx context.Context, op operation, in any, opts ...RequestOption) (*Session, error) {
+func (s *sessionService) do(
+	ctx context.Context, op operation, expectedID string, in any, opts ...RequestOption,
+) (*Session, error) {
 	var result Session
-	if err := s.client.do(ctx, op, in, &result, opts...); err != nil {
+	fields := protocol.Fields{
+		"sessionId": &result.ID, "title": &result.Title, "owner": &result.Owner,
+		"version": &result.Version, "type": &result.Type, "member": &result.Members,
+	}
+	if err := s.client.do(ctx, op, in, &fields, opts...); err != nil {
 		return nil, err
 	}
 	if !validMessageField(result.ID) {
 		return nil, errors.New("youdu: missing session ID in response")
+	}
+	if expectedID != "" && result.ID != expectedID {
+		return nil, errors.New("youdu: unexpected session ID in response")
 	}
 	return &result, nil
 }

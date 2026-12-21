@@ -3,6 +3,7 @@ package youdu
 import (
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 
 	"github.com/addcnos/youdu/v3/internal/crypto"
@@ -36,11 +37,12 @@ func WithFileLimit(n int64) Option {
 	})
 }
 
-// WithHTTPClient uses client as supplied, including its timeout, transport
-// and redirect policy. The SDK still retries eligible queries by default.
-// If client already retries requests, use [WithoutRetries] to avoid multiple
-// retry layers. Ensure client does not replay writes or forward credentials
-// to an untrusted redirect target.
+// WithHTTPClient preserves the client's timeout, connection pool and redirect
+// policy. With a nil transport or an [http.Transport], the SDK prevents
+// transparent replays on reused connections. Eligible queries can still be
+// retried once by the SDK unless disabled with [WithoutRetries].
+// Check custom transports and redirects for duplicate writes and ensure
+// redirects do not forward credentials to untrusted destinations.
 func WithHTTPClient(client *http.Client) Option {
 	return optionFunc(func(cfg *config) error {
 		if client == nil {
@@ -54,10 +56,11 @@ func WithHTTPClient(client *http.Client) Option {
 // WithTokenProvider makes authenticated requests use provider in place of
 // the client's built-in token cache and refresh logic.
 // Pass the same [TokenProvider] to multiple clients to share tokens by
-// [TokenKey]. A nil provider causes [NewClient] to return an error.
+// [TokenKey]. [NewClient] rejects both a nil interface and a nil pointer.
 func WithTokenProvider(provider TokenProvider) Option {
 	return optionFunc(func(cfg *config) error {
-		if provider == nil {
+		v := reflect.ValueOf(provider)
+		if provider == nil || (v.Kind() == reflect.Pointer && v.IsNil()) {
 			return errors.New("youdu: nil token provider")
 		}
 		cfg.tokenProvider = provider

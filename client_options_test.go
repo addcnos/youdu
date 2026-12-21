@@ -135,6 +135,11 @@ func TestClientOptions(t *testing.T) {
 			{"key", baseURL, buin, appID, "secret", nil, "AES key"},
 			{"nil option", baseURL, buin, appID, key, []Option{nil}, "option"},
 			{"nil client", baseURL, buin, appID, key, []Option{WithHTTPClient(nil)}, "HTTP client"},
+			{
+				"typed nil provider", baseURL, buin, appID, key,
+				[]Option{WithTokenProvider((*testProvider)(nil))},
+				"token provider",
+			},
 			{"blank agent", baseURL, buin, appID, key, []Option{WithUserAgent(" ")}, agentField},
 			{"bad agent", baseURL, buin, appID, key, []Option{WithUserAgent("a\r\nsecret")}, agentField},
 			{
