@@ -19,7 +19,7 @@ type SessionService interface {
 	// The SDK does not retry this write if delivery is uncertain.
 	Create(ctx context.Context, req CreateSessionRequest, opts ...RequestOption) (*Session, error)
 
-	// Get looks up a session by its ID. The default client may retry a
+	// Get looks up a session by its ID. The SDK may retry a
 	// transient failure or a rejected access token once.
 	Get(ctx context.Context, id string, opts ...RequestOption) (*Session, error)
 

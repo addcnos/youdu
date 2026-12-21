@@ -319,6 +319,7 @@ func testTokenRetry(t *testing.T) {
 	const (
 		unavailable = "503"
 		disabled    = "disabled"
+		customHTTP  = "custom HTTP"
 		failure     = "refresh failed"
 	)
 	for _, tc := range []struct {
@@ -331,7 +332,7 @@ func testTokenRetry(t *testing.T) {
 		{"HTTP then expired", unavailable, tokenError, 2, 2, 1},
 		{"expired then HTTP", tokenError, unavailable, 2, 2, 1},
 		{disabled, tokenError, "", 1, 1, 1},
-		{"custom HTTP", tokenError, "", 1, 1, 1},
+		{customHTTP, tokenError, "", 2, 2, 1},
 		{"unrelated", `{"errcode":100000}`, "", 1, 1, 0},
 		{failure, tokenError, "", 2, 1, 1},
 	} {
@@ -377,7 +378,7 @@ func testTokenRetry(t *testing.T) {
 			}
 			opts := []Option{WithTokenProvider(p)}
 			switch tc.name {
-			case "custom HTTP":
+			case customHTTP:
 				opts = append(opts, WithHTTPClient(server.Client()))
 			case disabled:
 				opts = append(opts, WithRetryPolicy(func(path string, attempt, status int, err error) bool {
@@ -392,7 +393,7 @@ func testTokenRetry(t *testing.T) {
 			c := tokenClient(t, server.URL, opts...)
 			user, err := c.Users.Get(t.Context(), "alice")
 			switch tc.name {
-			case "expired", "invalid":
+			case "expired", "invalid", customHTTP:
 				require.NoError(t, err)
 				assert.Equal(t, "alice", user.ID)
 			case "expired then HTTP":

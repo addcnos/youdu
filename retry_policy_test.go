@@ -2,11 +2,13 @@ package youdu
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -38,12 +40,15 @@ func retryClient(t *testing.T, baseURL string, opts ...Option) *Client {
 }
 
 func TestRetryPolicy(t *testing.T) {
-	t.Run("public operations", testRetryOperations)
+	t.Run("public operations", func(t *testing.T) { testRetryOperations(t, false) })
+	t.Run("public operations with custom client", func(t *testing.T) { testRetryOperations(t, true) })
 	t.Run("eligibility and budget", testRetryBudget)
 	t.Run("cancel during backoff", testRetryCancel)
 	t.Run("body replay", testRetryBody)
 	t.Run("transport error", testRetryTransport)
 	t.Run("changed target", testRetryTarget)
+	t.Run("redirect", testRetryRedirect)
+	t.Run("cookie refresh", testRetryCookies)
 	t.Run("nil policy", func(t *testing.T) {
 		_, err := newConfig("https://youdu.invalid", 123, "test-app", []Option{WithRetryPolicy(nil)})
 		require.Error(t, err)
@@ -59,6 +64,8 @@ func TestWithoutRetries(t *testing.T) {
 		{"disabled", []Option{WithoutRetries()}, 1},
 		{"disable previous policy", []Option{WithRetryPolicy(alwaysRetry), WithoutRetries()}, 1},
 		{"replace disabled policy", []Option{WithoutRetries(), WithRetryPolicy(alwaysRetry)}, 2},
+		{"custom client", []Option{WithHTTPClient(&http.Client{}), WithoutRetries()}, 1},
+		{"custom client last", []Option{WithoutRetries(), WithHTTPClient(&http.Client{})}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
@@ -107,11 +114,14 @@ func testRetryBudget(t *testing.T) {
 		{name: "empty delay", status: http.StatusTooManyRequests, retryAfter: []string{""}, want: 1},
 		{name: "conflicting delays", status: http.StatusTooManyRequests, retryAfter: []string{"0", "120"}, want: 1},
 		{name: "unknown status", status: 600, want: 1},
+		{name: "not implemented", status: http.StatusNotImplemented, want: 1},
 		{name: "bad request", status: http.StatusBadRequest, want: 1},
 		{name: "custom policy", status: http.StatusRequestTimeout, policy: alwaysRetry, want: 2},
 		{name: "disabled", status: http.StatusServiceUnavailable, policy: neverRetry, want: 1},
 		{name: "unknown GET", status: http.StatusServiceUnavailable, unsafe: true, policy: alwaysRetry, want: 1},
-		{name: "injected", status: http.StatusServiceUnavailable, customClient: true, policy: alwaysRetry, want: 1},
+		{name: "injected", status: http.StatusServiceUnavailable, customClient: true, want: 2},
+		{name: "injected opt in", status: http.StatusRequestTimeout, customClient: true, policy: alwaysRetry, want: 2},
+		{name: "injected opt out", status: http.StatusServiceUnavailable, customClient: true, policy: neverRetry, want: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
@@ -151,7 +161,7 @@ func testRetryBudget(t *testing.T) {
 			require.ErrorAs(t, err, &apiErr)
 			assert.Equal(t, tc.status, apiErr.HTTPStatus)
 			assert.EqualValues(t, tc.want, calls.Load())
-			if tc.customClient || tc.unsafe || tc.policy == nil {
+			if tc.unsafe || tc.policy == nil {
 				assert.Zero(t, decisions)
 			} else {
 				assert.Equal(t, 1, decisions)
@@ -162,6 +172,69 @@ func testRetryBudget(t *testing.T) {
 
 func alwaysRetry(string, int, int, error) bool { return true }
 func neverRetry(string, int, int, error) bool  { return false }
+
+func testRetryCookies(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			assert.Equal(t, "session=old", r.Header.Get("Cookie"))
+			http.SetCookie(w, &http.Cookie{Name: "session", Value: "new", Path: "/"})
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		assert.Equal(t, "session=new", r.Header.Get("Cookie"))
+	}))
+	defer server.Close()
+	hc := server.Client()
+	jar, err := cookiejar.New(nil)
+	require.NoError(t, err)
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	jar.SetCookies(u, []*http.Cookie{{Name: "session", Value: "old", Path: "/"}})
+	hc.Jar = jar
+	c := retryClient(t, server.URL, WithHTTPClient(hc))
+	require.NoError(t, c.do(t.Context(), retryQuery(), url.Values{}, nil))
+	assert.EqualValues(t, 2, calls.Load())
+}
+
+func testRetryRedirect(t *testing.T) {
+	const reject = "reject"
+	for _, mode := range []string{"follow", reject, "disconnect"} {
+		t.Run(mode, func(t *testing.T) {
+			var queries, redirected atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == retryQuery().path {
+					queries.Add(1)
+					// Isolate SDK retries from net/http's own retry on a reused connection.
+					w.Header().Set("Connection", "close")
+					http.Redirect(w, r, "/other", http.StatusFound)
+					return
+				}
+				redirected.Add(1)
+				if mode == "disconnect" {
+					panic(http.ErrAbortHandler)
+				}
+				w.Header().Set("Retry-After", "0")
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}))
+			defer server.Close()
+			hc := server.Client()
+			if mode == reject {
+				hc.CheckRedirect = func(*http.Request, []*http.Request) error { return errors.New("redirect rejected") }
+			}
+			c := retryClient(t, server.URL, WithHTTPClient(hc), WithRetryPolicy(alwaysRetry))
+			_, err := c.Users.Get(t.Context(), "alice")
+			require.Error(t, err)
+			assert.EqualValues(t, 1, queries.Load())
+			if mode == reject {
+				assert.Zero(t, redirected.Load())
+			} else {
+				assert.EqualValues(t, 1, redirected.Load())
+			}
+		})
+	}
+}
 
 func testRetryTarget(t *testing.T) {
 	for _, mutate := range []RequestOptionFunc{
@@ -272,7 +345,23 @@ func testRetryTransport(t *testing.T) {
 	assert.Equal(t, 1, decisions)
 }
 
-func testRetryOperations(t *testing.T) {
+func TestDefaultTransportRetry(t *testing.T) {
+	for _, tc := range []struct {
+		cause error
+		retry bool
+	}{
+		{io.ErrUnexpectedEOF, true},
+		{&tls.CertificateVerificationError{Err: errors.New("untrusted certificate")}, false},
+		{errors.New("certificate is not trusted"), false},
+		{errors.New("net/http: invalid header field value"), false},
+		{errors.New("unsupported protocol scheme"), false},
+	} {
+		err := &url.Error{Op: "Get", URL: "https://example.org/users", Err: tc.cause}
+		assert.Equal(t, tc.retry, retryTransportError(err), tc.cause.Error())
+	}
+}
+
+func testRetryOperations(t *testing.T, customClient bool) {
 	var queries, deletes, sends atomic.Int32
 	ciphertext, err := retryClient(t, "https://youdu.invalid").codec.Encrypt([]byte(`{"userId":"alice"}`))
 	require.NoError(t, err)
@@ -305,7 +394,11 @@ func testRetryOperations(t *testing.T) {
 	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	c := retryClient(t, server.URL+"/proxy/")
+	var opts []Option
+	if customClient {
+		opts = []Option{WithHTTPClient(server.Client()), WithRetryPolicy(alwaysRetry)}
+	}
+	c := retryClient(t, server.URL+"/proxy/", opts...)
 
 	user, err := c.Users.Get(t.Context(), "alice")
 	require.NoError(t, err)

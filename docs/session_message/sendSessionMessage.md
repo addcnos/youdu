@@ -65,7 +65,7 @@ return client.Sessions.Send(ctx, "10001", youdu.InSession(session.ID), youdu.Vid
 
 - 发送者和单聊接收者各填一个账号。空目标、空白文本、无效素材 ID 等会在获取应用 Token 前被拒绝。
 - 方法只返回 `error`。遇到 HTTP 状态错误或有度业务错误，可用 `errors.As` 匹配 `*youdu.Error`。接收者不存在时，服务端会返回失败。
-- SDK 不会自动重发。连接中断时，服务端可能已经收到消息，请先核实投递结果。通过 `WithHTTPClient` 注入的客户端自行控制重试和重定向。
+- SDK 不会自动重发。连接中断时，服务端可能已经收到消息，请先核实投递结果。使用 `WithHTTPClient` 时，请检查传入客户端的重试和重定向策略，避免重复投递。
 - [服务端文档](https://youdu.cn/doc#41-143)的概述还提到外链和图文，但未给出会话发送结构。当前仅支持上面的五类内容。
 
 ### 从旧接口迁移

@@ -21,7 +21,7 @@ type OrganizationService interface {
 
 	// Job queries a single replacement job. A nil error means the query
 	// succeeded. Check [JobResult.Status] for the outcome of the replacement.
-	// The default client may retry the query once.
+	// The SDK may retry the query once.
 	Job(ctx context.Context, id string, opts ...RequestOption) (*JobResult, error)
 }
 
