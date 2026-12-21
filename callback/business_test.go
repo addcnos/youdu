@@ -342,7 +342,7 @@ func testBusinessIsolation(t *testing.T) {
 		h   *callback.Handler
 		raw string
 	}{
-		{callback.NewHandler(c), prefix + `"passwd":"x",` + textBody},
+		{callback.NewAppMessageHandler(c), prefix + `"passwd":"x",` + textBody},
 		{callback.NewSessionHandler(c), msgPrefix + `"event":{},` + textBody},
 	} {
 		tc.h.Handle(callback.KindText, func(context.Context, *callback.Event) (callback.Reply, error) {
@@ -353,7 +353,7 @@ func testBusinessIsolation(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, respond(tc.h, request(t, q, env)).Code)
 	}
 	assert.Zero(t, calls)
-	h := callback.NewHandler(c)
+	h := callback.NewAppMessageHandler(c)
 	h.Handle(callback.KindText, func(context.Context, *callback.Event) (callback.Reply, error) {
 		return callback.JobEvent{PackageID: largeID}.Ack(), nil
 	})

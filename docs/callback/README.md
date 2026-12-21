@@ -6,16 +6,16 @@
 
 ### HTTP 接入
 
-每个消息型应用分别用它的企业号、应用 ID、AES 密钥和回调签名 Token 创建 `codec`。将 `callback.NewHandler(codec)` 挂到该应用对应的回调地址。下面的 `acceptText` 是业务方的接收函数，应先按应用和包 ID 去重，可靠接收后尽快返回。
+每个消息型应用分别用它的企业号、应用 ID、AES 密钥和回调签名 Token 创建 `codec`。将 `callback.NewAppMessageHandler(codec)` 挂到该应用对应的回调地址。下面的 `acceptText` 是业务方的接收函数，应先按应用和包 ID 去重，可靠接收后尽快返回。
 
 ```go
 func textEndpoint(
     codec *callback.Codec,
     acceptText func(context.Context, string, string, string) error,
 ) http.Handler {
-    h := callback.NewHandler(codec)
+    h := callback.NewAppMessageHandler(codec)
     h.Handle(callback.KindText, func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
-        err := acceptText(ctx, ev.PackageID, ev.FromUser, ev.Application.Content)
+        err := acceptText(ctx, ev.PackageID, ev.FromUser, ev.AppMessage.Content)
         if err != nil {
             return callback.Reply{}, err
         }
@@ -34,7 +34,9 @@ func textEndpoint(
 
 ### 应用消息
 
-[应用消息](https://youdu.cn/doc#41-138)的公共字段在 `event` 上。HTTP 处理函数直接读取 `event.Application`。自行处理请求时，先调用 `codec.Parse`，再将得到的事件传给 `callback.ParseApplication(event)`，检查返回的错误后使用消息内容。
+[应用消息](https://youdu.cn/doc#41-138)的发送人、包 ID 和创建时间在 `event` 上。HTTP 处理函数从 `event.AppMessage` 读取消息内容。自行处理请求时，先调用 `codec.Parse`，再调用 `callback.ParseAppMessage(event)`。解析成功后直接使用返回的 `*callback.AppMessage`，解析函数不会回填事件字段。
+
+`callback.AppMessage` 是接收回调时的消息结构体。主动发送消息时，`client.Messages.Send` 接受的是 `youdu.AppMessage` 接口，详见[发送应用消息](../enterprise_application/enterpriseMessage.md)。
 
 | 注册类型 | 消息字段 | 用途 |
 | --- | --- | --- |
@@ -53,7 +55,7 @@ func textEndpoint(
 
 ```go
 handler.Handle(callback.KindSMS, func(ctx context.Context, ev *callback.Event) (callback.Reply, error) {
-    msg := ev.Application
+    msg := ev.AppMessage
     successful, failed, err := sendSMS(ctx, ev.PackageID, msg.Mobiles, msg.Content)
     if err != nil {
         return callback.Reply{}, err
@@ -66,7 +68,7 @@ handler.Handle(callback.KindSMS, func(ctx context.Context, ev *callback.Event) (
 
 ### 会话审计
 
-先确认有度服务端已启用消息审计插件，并在后台为消息审计应用配置独立的回调 URL。使用该应用的凭据创建 `codec`，将下例的处理器挂到这个地址。即使是同名的文本或文件事件，普通应用读取 `ev.Application`，审计应用读取 `ev.Session`。
+先确认有度服务端已启用消息审计插件，并在后台为消息审计应用配置独立的回调 URL。使用该应用的凭据创建 `codec`，将下例的处理器挂到这个地址。即使是同名的文本或文件事件，普通应用读取 `ev.AppMessage`，审计应用读取 `ev.Session`。
 
 ```go
 func auditEndpoint(
@@ -173,7 +175,7 @@ func jobEndpoint(
 
 ### 从 v2 迁移
 
-原 `NewReceive`、`Receive.Decrypt`、`ReceiveRequest` 和 `ReceiveMessage` 已移除。将请求体解码到 `callback.Envelope`，结合查询参数使用下方的 `codec.Parse`，再调用 `callback.ParseApplication`。`MessageText`、`MessageMedia` 和 `MessageFile` 由 `ApplicationMessage` 统一承载。文件回调通用字段为 `MediaID`，业务若需要额外元数据，可检查 `event.Raw` 或查询素材信息。旧的 `ErrReceiveEmptyEncrypt`、`ErrReceiveEmptyData` 没有一一对应的替代值，解析失败请直接处理返回的错误。
+原 `NewReceive`、`Receive.Decrypt`、`ReceiveRequest` 和 `ReceiveMessage` 已移除。将请求体解码到 `callback.Envelope`，结合查询参数使用下方的 `codec.Parse`，再调用 `callback.ParseAppMessage`。`MessageText`、`MessageMedia` 和 `MessageFile` 由 `AppMessage` 统一承载。文件回调通用字段为 `MediaID`，业务若需要额外元数据，可检查 `event.Raw` 或查询素材信息。旧的 `ErrReceiveEmptyEncrypt`、`ErrReceiveEmptyData` 没有一一对应的替代值，解析失败请直接处理返回的错误。
 
 ### 解析事件
 

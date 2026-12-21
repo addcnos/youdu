@@ -108,7 +108,7 @@
 
 | 事件与示例 | HTTP 处理器 | 手动解析 | 回归测试 |
 | --- | --- | --- | --- |
-| [应用消息](docs/callback/README.md#应用消息)与[短信发送结果](docs/callback/README.md#短信发送结果) | `callback.NewHandler` | `callback.ParseApplication` | `TestApplicationHandler` |
+| [应用消息](docs/callback/README.md#应用消息)与[短信发送结果](docs/callback/README.md#短信发送结果) | `callback.NewAppMessageHandler` | `callback.ParseAppMessage` | `TestAppMessageHandler` |
 | [会话审计](docs/callback/README.md#会话审计) | `callback.NewSessionHandler` | `callback.ParseSession` | `TestSessionEvents` |
 | [第三方登录认证](docs/callback/README.md#第三方认证回调) | `callback.NewAuthHandler` | `callback.ParseAuth` | `TestBusinessCallback` |
 | [全量覆盖完成通知](docs/callback/README.md#全量覆盖完成通知) | `callback.NewJobHandler` | `callback.ParseJob` | `TestBusinessCallback` |

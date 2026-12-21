@@ -153,9 +153,9 @@ type Event struct {
 	FromUser   string          `json:"fromUser,omitempty"`
 	CreateTime int64           `json:"createTime,omitempty"` // Unix seconds.
 	Raw        json.RawMessage `json:"-"`
-	// Application is populated by [NewHandler] before dispatch. When using
-	// [Codec.Parse] directly, decode it with [ParseApplication].
-	Application *ApplicationMessage `json:"-"`
+	// AppMessage is populated by [NewAppMessageHandler] before dispatch. When using
+	// [Codec.Parse] directly, decode it with [ParseAppMessage].
+	AppMessage *AppMessage `json:"-"`
 	// Session is populated by [NewSessionHandler] for message audit events.
 	// When using [Codec.Parse] directly, decode it with [ParseSession].
 	Session *SessionEvent `json:"-"`

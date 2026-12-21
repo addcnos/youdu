@@ -136,8 +136,8 @@ return err
 
 将 `NewReceive` 和 `Receive.Decrypt` 迁到 `github.com/addcnos/youdu/v3/callback`。调用 `callback.New(buin, appID, aesKey, callbackToken)` 并处理错误。最后一个参数取该接收地址对应的签名 Token。普通应用消息使用管理后台的回调配置，全量覆盖完成通知使用提交任务时指定的 `OrganizationCallback.Token`。应用访问令牌和单点登录身份令牌均不能用于验签。
 
-1. [HTTP 集成](callback/README.md#http-接入)按事件选择 `NewHandler`、`NewSessionHandler`、`NewAuthHandler` 或 `NewJobHandler`。应用消息处理器通过 `Handle` 注册消息类型。
-2. [自行接收](callback/README.md#解析事件)时，将 `ReceiveRequest` 换为 `callback.Envelope`。将原始查询参数和信封交给 `codec.Parse` 验签并解密，再用 `ParseApplication` 等读取业务字段。应答通过 `codec.Encode` 编码。
+1. [HTTP 集成](callback/README.md#http-接入)按事件选择 `NewAppMessageHandler`、`NewSessionHandler`、`NewAuthHandler` 或 `NewJobHandler`。应用消息处理器通过 `Handle` 注册消息类型。
+2. [自行接收](callback/README.md#解析事件)时，将 `ReceiveRequest` 换为 `callback.Envelope`。将原始查询参数和信封交给 `codec.Parse` 验签并解密，再用 `ParseAppMessage` 等读取业务字段。应答通过 `codec.Encode` 编码。
 3. 可靠接收后再应答，按应用和可用的 `PackageID` 做幂等处理。会话事件可能没有包 ID，可结合非零 `MessageID` 或业务标识去重，避免用空 ID 合并不同事件。认证需同步给出结果。全量覆盖通知的接收确认和任务成功是两件事，按[目标环境的应答规则](callback/README.md#全量覆盖完成通知)配置。
 
 参考[两种回调示例](../callback/example_test.go)。升级完成后在业务模块运行 `go mod tidy` 和 `go test ./...`，并在隔离环境复验用到的[协议差异](verification-v3.md#待核实的协议差异)。
