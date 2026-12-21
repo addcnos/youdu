@@ -1,27 +1,32 @@
-# 有度 Go SDK v3 使用指南
+# Youdu Go SDK guides
 
-本目录适用于 `github.com/addcnos/youdu/v3`，最低支持 Go 1.26.0。仍在使用 `/v2` 的项目请查阅 [2.x 分支文档](https://github.com/addcnos/youdu/tree/2.x/docs)。
+[Send your first message](../README.md#quick-start) with Go 1.26.0 or later.
+If Youdu calls your service, start with [receiving callbacks](callback/README.md).
+You can handle incoming events without creating an outbound client.
 
-- **首次接入**　从[初始化、查用户并发送消息](../README.md#quick-start)开始。仓库中的[示例测试](../example_migration_test.go)可在本机运行，不需要有度账号。
-- **升级既有项目**　按[迁移指南](migrate-v3.md)替换旧方法、请求结构和回调入口。
-- **核对接口**　[功能表](../feature.md)按 HTTP 路径列出服务方法、示例和测试。[验证记录](verification-v3.md)区分离线测试、CI 和待联调行为。
+## Choose a task
 
-## 主动调用
-
-| 任务 | 指南 |
+| I want to… | Start here |
 | --- | --- |
-| 配置客户端 | [选项](client.md#请求选项) · [应用凭证](client.md#应用凭证) · [重试](client.md#错误与重试) |
-| 发送企业应用通知 | [应用消息](enterprise_application/enterpriseMessage.md#应用消息) · [设置角标](enterprise_application/popWindowMessage.md#设置角标) · [弹窗](enterprise_application/popWindowMessage.md#弹窗消息) |
-| 验证身份 | [单点登录](sso/README.md) · [配置第三方认证](enterprise_contacts/thirdAuth.md) |
-| 管理聊天 | [会话管理](session_manage/README.md) · [发送会话消息](session_message/sendSessionMessage.md#发送消息) |
-| 管理通讯录 | [部门](enterprise_contacts/departments.md) · [用户](enterprise_contacts/users.md) · [群](enterprise_contacts/groups.md) · [全量覆盖](enterprise_contacts/organization.md) |
-| 传输文件 | [素材](media/README.md) · [头像](enterprise_contacts/users.md#设置用户头像) · [自定义菜单与消息归档](menu/README.md) |
+| Notify people as an application | [Text, links and attachments](enterprise_application/enterpriseMessage.md) · [System, SMS and mail](enterprise_application/enterpriseMessage.md#系统消息) · [Badges and popups](enterprise_application/popWindowMessage.md) |
+| Chat as a user | [Send a direct or group message](session_message/sendSessionMessage.md) · [Manage multi-user sessions](session_manage/README.md) |
+| Work with files | [Upload and download media](media/README.md) · [Read a chat export from a custom menu](menu/README.md) |
+| Manage employee accounts | [Profiles and memberships](enterprise_contacts/users.md) · [Account status, departures and reinstatement](enterprise_contacts/users.md#查询用户激活状态) · [Avatars](enterprise_contacts/users.md#设置用户头像) |
+| Organize the directory | [Departments](enterprise_contacts/departments.md) · [Directory groups](enterprise_contacts/groups.md) · [Replace the directory and track the job](enterprise_contacts/organization.md) |
+| Sign users in | [Verify a Youdu identity token](sso/README.md) · [Use an external password verifier](enterprise_contacts/thirdAuth.md) |
+| Receive events | [Application messages and SMS](callback/README.md#应用消息) · [Session audits](callback/README.md#会话审计) · [Login requests](callback/README.md#第三方认证回调) · [Directory job notifications](callback/README.md#全量覆盖完成通知) |
+| Integrate with an existing server | [Register an HTTP handler](callback/README.md) · [Parse and reply to callbacks manually](callback/README.md#解析事件) |
 
-## 接收回调
+## Configure and troubleshoot
 
-使用 `github.com/addcnos/youdu/v3/callback`。可以[注册 HTTP 处理器](callback/README.md#http-接入)，也可以自行读取请求、[验签和解析](callback/README.md#解析事件)并[编码应答](callback/README.md#编码应答)。
+- [Client setup](client.md) covers timeouts, custom HTTP clients, request headers and shared access tokens.
+- [Errors and retries](client.md#错误与重试) explains how to inspect a failure and decide whether to repeat a call.
+- [Server compatibility](verification-v3.md#待核实的协议差异) lists version requirements and behaviors to confirm on your deployment.
 
-- [应用消息](callback/README.md#应用消息)与[短信发送结果](callback/README.md#短信发送结果)
-- [会话审计](callback/README.md#会话审计)
-- [第三方登录认证](callback/README.md#第三方认证回调)
-- [全量覆盖完成通知](callback/README.md#全量覆盖完成通知)
+## Look up an API
+
+- [Go reference](https://pkg.go.dev/github.com/addcnos/youdu/v3) · [Callback reference](https://pkg.go.dev/github.com/addcnos/youdu/v3/callback)
+- [Find an SDK method by HTTP path](../feature.md) · [Test coverage and verification](verification-v3.md)
+- [Migrate from v2](migrate-v3.md) · [Read the v2 guides](https://github.com/addcnos/youdu/tree/2.x/docs)
+
+[Project home](../README.md)
