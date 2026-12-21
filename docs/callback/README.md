@@ -36,12 +36,12 @@ func textEndpoint(
 
 [应用消息](https://youdu.cn/doc#41-138)的发送人、包 ID 和创建时间在 `event` 上。HTTP 处理函数从 `event.AppMessage` 读取消息内容。自行处理请求时，先调用 `codec.Parse`，再调用 `callback.ParseAppMessage(event)`。解析成功后直接使用返回的 `*callback.AppMessage`，解析函数不会回填事件字段。
 
-`callback.AppMessage` 是接收回调时的消息结构体。主动发送消息时，`client.Messages.Send` 接受的是 `youdu.AppMessage` 接口，详见[发送应用消息](../enterprise_application/enterpriseMessage.md)。
+`callback.AppMessage` 是接收回调时的消息结构体。主动发送消息时，`client.Messages.Send` 接受的是 `youdu.AppMessage` 接口，详见[发送应用消息](../messages/send.md)。
 
 | 注册类型 | 消息字段 | 用途 |
 | --- | --- | --- |
 | `callback.KindText` | `Content` | 文本与表情 |
-| `callback.KindImage` | `MediaID` | 用 [Media.Download](../media/README.md#下载素材文件) 下载图片 |
+| `callback.KindImage` | `MediaID` | 用 [Media.Download](../media/files.md) 下载图片 |
 | `callback.KindFile` | `MediaID` | 下载文件 |
 | `callback.KindSMS` | `Content`、`Mobiles` | 按收到的号码顺序交给短信网关 |
 

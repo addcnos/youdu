@@ -13,20 +13,20 @@
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
 | POST | `/cgi/gettoken` | [自动获取应用凭证](docs/client.md#access-tokens) | `TokenProvider.Token` | `TestTokenProvider` |
-| POST | `/cgi/msg/send` | [发送应用消息](docs/enterprise_application/enterpriseMessage.md#应用消息) | `Messages.Send` | `TestSendText`、`TestAppContent`、`TestNoticeContent` |
-| POST | `/cgi/set.ent.notice` | [设置角标](docs/enterprise_application/popWindowMessage.md#设置角标) **新增** | `Messages.SetBadge` | `TestBadgePopup` |
-| POST | `/cgi/popwindow` | [发送弹窗消息](docs/enterprise_application/popWindowMessage.md#弹窗消息) | `Messages.Popup` | `TestBadgePopup` |
+| POST | `/cgi/msg/send` | [发送应用消息](docs/messages/send.md) | `Messages.Send` | `TestSendText`、`TestAppContent`、`TestNoticeContent` |
+| POST | `/cgi/set.ent.notice` | [设置角标](docs/messages/popup.md) **新增** | `Messages.SetBadge` | `TestBadgePopup` |
+| POST | `/cgi/popwindow` | [发送弹窗消息](docs/messages/popup.md) | `Messages.Popup` | `TestBadgePopup` |
 | GET | `/cgi/identify` | [验证身份](docs/sso/README.md) | `SSO.Identify` | `TestIdentify` |
 
 ## 会话与菜单
 
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/session/create` | [创建会话](docs/session_manage/README.md#创建会话) | `Sessions.Create` | `TestSessionLifecycle` |
-| GET | `/cgi/session/get` | [获取会话](docs/session_manage/README.md#获取会话) | `Sessions.Get` | `TestSessionLifecycle` |
-| POST | `/cgi/session/update` | [修改会话](docs/session_manage/README.md#修改会话) | `Sessions.Update` | `TestSessionLifecycle` |
-| POST | `/cgi/session/send` | [发送会话消息](docs/session_message/sendSessionMessage.md#发送消息) | `Sessions.Send` | `TestSessionSend` |
-| POST | `/cgi/session/msg/download.zip` | [下载消息数据](docs/menu/README.md#下载消息数据) **新增** | `Menus.Download` | `TestMenuArchive` |
+| POST | `/cgi/session/create` | [创建会话](docs/sessions/manage.md) | `Sessions.Create` | `TestSessionLifecycle` |
+| GET | `/cgi/session/get` | [获取会话](docs/sessions/manage.md) | `Sessions.Get` | `TestSessionLifecycle` |
+| POST | `/cgi/session/update` | [修改会话](docs/sessions/manage.md) | `Sessions.Update` | `TestSessionLifecycle` |
+| POST | `/cgi/session/send` | [发送会话消息](docs/sessions/messages.md) | `Sessions.Send` | `TestSessionSend` |
+| POST | `/cgi/session/msg/download.zip` | [下载消息数据](docs/media/archives.md) **新增** | `Menus.Download` | `TestMenuArchive` |
 
 ## 部门
 
@@ -85,9 +85,9 @@
 
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/media/upload` | [上传素材文件](docs/media/README.md#上传素材文件) | `Media.Upload` | `TestMediaUpload` |
-| POST | `/cgi/media/get` | [下载素材文件](docs/media/README.md#下载素材文件) | `Media.Download` | `TestMediaDownload` |
-| POST | `/cgi/media/search` | [查询素材文件信息](docs/media/README.md#查询素材文件信息) | `Media.Info` | `TestMediaUpload` |
+| POST | `/cgi/media/upload` | [上传素材文件](docs/media/files.md) | `Media.Upload` | `TestMediaUpload` |
+| POST | `/cgi/media/get` | [下载素材文件](docs/media/files.md) | `Media.Download` | `TestMediaDownload` |
+| POST | `/cgi/media/search` | [查询素材文件信息](docs/media/files.md) | `Media.Info` | `TestMediaUpload` |
 
 ## 消息类型
 
@@ -95,12 +95,12 @@
 
 | 发送入口 | 内容与示例 | 回归测试 |
 | --- | --- | --- |
-| 应用 | [`Text`](docs/enterprise_application/enterpriseMessage.md#文本消息) | `TestSendText` |
-| 应用 | [`Image`](docs/enterprise_application/enterpriseMessage.md#图片消息)、[`File`](docs/enterprise_application/enterpriseMessage.md#文件消息)、[`News`](docs/enterprise_application/enterpriseMessage.md#图文消息)、[`Link`](docs/enterprise_application/enterpriseMessage.md#隐式链接)、[`ExternalLinks`](docs/enterprise_application/enterpriseMessage.md#外链消息) | `TestAppContent` |
-| 应用 | [`System{...}`](docs/enterprise_application/enterpriseMessage.md#系统消息)、[`IncomingSMS`](docs/enterprise_application/enterpriseMessage.md#短信消息)、[`Mail{...}`](docs/enterprise_application/enterpriseMessage.md#邮件消息) | `TestNoticeContent` |
-| 会话 | [`Text`](docs/session_message/sendSessionMessage.md#文本消息)、[`Image`](docs/session_message/sendSessionMessage.md#图片消息)、[`SessionFile`](docs/session_message/sendSessionMessage.md#文件消息)、[`Voice`](docs/session_message/sendSessionMessage.md#语音消息)、[`Video`](docs/session_message/sendSessionMessage.md#视频消息) | `TestSessionSend` |
+| 应用 | [`Text`](docs/messages/send.md) | `TestSendText` |
+| 应用 | [`Image`](docs/messages/send.md)、[`File`](docs/messages/send.md)、[`News`](docs/messages/send.md)、[`Link`](docs/messages/send.md)、[`ExternalLinks`](docs/messages/send.md) | `TestAppContent` |
+| 应用 | [`System{...}`](docs/messages/notifications.md)、[`IncomingSMS`](docs/messages/notifications.md)、[`Mail{...}`](docs/messages/notifications.md) | `TestNoticeContent` |
+| 会话 | [`Text`](docs/sessions/messages.md)、[`Image`](docs/sessions/messages.md)、[`SessionFile`](docs/sessions/messages.md)、[`Voice`](docs/sessions/messages.md)、[`Video`](docs/sessions/messages.md) | `TestSessionSend` |
 
-[菜单归档解析](docs/menu/README.md#读取消息和附件)用 `youdu.ReadArchive` 读取下载后的 ZIP、消息与附件，由 `TestMenuArchive` 覆盖。解析在本地完成，不增加请求路径。[响应页面](docs/menu/README.md#第三方接口处理响应)由接入方实现。
+[菜单归档解析](docs/media/archives.md)用 `youdu.ReadArchive` 读取下载后的 ZIP、消息与附件，由 `TestMenuArchive` 覆盖。解析在本地完成，不增加请求路径。[响应页面](docs/media/archives.md)由接入方实现。
 
 ## 回调
 

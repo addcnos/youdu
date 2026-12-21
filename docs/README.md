@@ -8,9 +8,9 @@ You can handle incoming events without creating an outbound client.
 
 | I want to… | Start here |
 | --- | --- |
-| Notify people as an application | [Text, links and attachments](enterprise_application/enterpriseMessage.md) · [System, SMS and mail](enterprise_application/enterpriseMessage.md#系统消息) · [Badges and popups](enterprise_application/popWindowMessage.md) |
-| Chat as a user | [Send a direct or group message](session_message/sendSessionMessage.md) · [Manage multi-user sessions](session_manage/README.md) |
-| Work with files | [Upload and download media](media/README.md) · [Read a chat export from a custom menu](menu/README.md) |
+| Notify people as an application | [Text, links and attachments](messages/send.md) · [System, SMS and mail](messages/notifications.md) · [Badges and popups](messages/popup.md) |
+| Chat as a user | [Send a direct or group message](sessions/messages.md) · [Manage multi-user sessions](sessions/manage.md) |
+| Work with files | [Upload and download media](media/files.md) · [Read a chat export from a custom menu](media/archives.md) |
 | Manage employee accounts | [Profiles and memberships](enterprise_contacts/users.md) · [Account status, departures and reinstatement](enterprise_contacts/users.md#查询用户激活状态) · [Avatars](enterprise_contacts/users.md#设置用户头像) |
 | Organize the directory | [Departments](enterprise_contacts/departments.md) · [Directory groups](enterprise_contacts/groups.md) · [Replace the directory and track the job](enterprise_contacts/organization.md) |
 | Sign users in | [Verify a Youdu identity token](sso/README.md) · [Use an external password verifier](enterprise_contacts/thirdAuth.md) |

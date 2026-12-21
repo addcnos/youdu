@@ -24,7 +24,7 @@ if err != nil {
 
 Include the scheme and any reverse proxy path in `baseURL`. Leave out URL
 credentials, query parameters and fragments. `WithFileLimit` sets the maximum
-plaintext bytes per file, here 8 MiB. The [default limit](media/README.md)
+plaintext bytes per file, here 8 MiB. The [default limit](media/files.md#limits-and-streams)
 is 32 MiB.
 
 ## Set request options

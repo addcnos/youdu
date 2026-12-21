@@ -4,7 +4,7 @@
 
 This walk-through sends one text message to a single Youdu account. Use a test
 application and an account you control. For a message from one employee to
-another, see [session messages](session_message/sendSessionMessage.md).
+another, see [session messages](sessions/messages.md).
 
 ## Try the local example
 
@@ -99,4 +99,4 @@ fragments, `ctx` is the current request's `context.Context` with a deadline.
 Unless a page says otherwise, each fragment belongs in a function that returns
 `error`. Replace example IDs with your own values.
 
-Next, [choose recipients and content](enterprise_application/enterpriseMessage.md) or [receive replies](callback/README.md#应用消息).
+Next, [choose recipients and content](messages/send.md) or [receive replies](callback/README.md#应用消息).

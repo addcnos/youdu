@@ -82,9 +82,9 @@ return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 | [群查询](enterprise_contacts/groups.md) | `GetGroupInfo`、`GetGroupList`、`IsGroupMember` | `Groups.Get`、`Groups.List` 或 `Groups.ListByUser`、`Groups.IsMember` |
 | [群写入](enterprise_contacts/groups.md#创建群) | `CreateGroup`、`UpdateGroup`、`DeleteGroup`、`AddGroupMember`、`DelGroupMember` | `Groups.Create`、`Groups.Rename`、`Groups.Delete`、`Groups.AddMembers`、`Groups.RemoveMembers` |
 | [单点登录](sso/README.md) | `Identify` | `SSO.Identify(ctx, token)` 返回 `*youdu.Identity`。读取 `Account` 和 `Name`，无需再解包 `userInfo`。 |
-| [会话](session_manage/README.md) | `CreateSession`、`GetSession`、`UpdateSession` | `Sessions.Create`、`Sessions.Get`、`Sessions.Update` |
-| [素材](media/README.md#从旧接口迁移) | `UploadMedia`、`SearchMedia`、`GetMedia` | `Media.Upload`、`Media.Info`、`Media.Download`。均返回 `*youdu.MediaInfo`，下载正文写入 `io.Writer`。 |
-| [弹窗](enterprise_application/popWindowMessage.md#弹窗消息) | `SendPopWindowMessage` | `Messages.Popup(ctx, to, req)`，收件人单独指定。 |
+| [会话](sessions/manage.md) | `CreateSession`、`GetSession`、`UpdateSession` | `Sessions.Create`、`Sessions.Get`、`Sessions.Update` |
+| [素材](media/files.md) | `UploadMedia`、`SearchMedia`、`GetMedia` | `Media.Upload`、`Media.Info`、`Media.Download`。均返回 `*youdu.MediaInfo`，下载正文写入 `io.Writer`。 |
+| [弹窗](messages/popup.md) | `SendPopWindowMessage` | `Messages.Popup(ctx, to, req)`，收件人单独指定。 |
 
 ### 请求与返回值
 
@@ -113,7 +113,7 @@ return client.Users.Update(ctx, youdu.UpdateUserRequest{
 | `SendTextSessionMessage`、`SendImageSessionMessage`、`SendFileSessionMessage` | `Text`、`Image`、`SessionFile`。上传文件后可直接使用 `media.SessionFile()`。 |
 | `SendVoiceSessionMessage`、`SendVideoSessionMessage` | `Voice`、`Video` |
 
-[应用消息](enterprise_application/enterpriseMessage.md#从旧版迁移)使用 `ToUser`、`ToUsers` 或 `ToDepartments`，只有显式 `ToAll()` 才选择全员。空名单和部门 ID `0` 会报错。[会话消息](session_message/sendSessionMessage.md#从旧接口迁移)使用 `Direct(account)` 或 `InSession(sessionID)`，并单独传入发送人。
+[应用消息](messages/send.md)使用 `ToUser`、`ToUsers` 或 `ToDepartments`，只有显式 `ToAll()` 才选择全员。空名单和部门 ID `0` 会报错。[会话消息](sessions/messages.md)使用 `Direct(account)` 或 `InSession(sessionID)`，并单独传入发送人。
 
 ## 错误与重试
 
