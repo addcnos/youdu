@@ -81,8 +81,8 @@ The [guides](docs/README.md) include Go examples and explanations in Chinese.
 | --- | --- |
 | Send application notifications | [Messages](docs/messages/send.md) · [Badges and popups](docs/messages/popup.md) |
 | Send messages as a user | [Direct and multi-user messages](docs/sessions/messages.md) · [Manage sessions](docs/sessions/manage.md) |
-| Manage the directory | [Users](docs/enterprise_contacts/users.md) · [Departments](docs/enterprise_contacts/departments.md) · [Groups](docs/enterprise_contacts/groups.md) · [Full replacement](docs/enterprise_contacts/organization.md) |
-| Authenticate users | [Single sign-on](docs/sso/README.md) · [Third-party authentication](docs/enterprise_contacts/thirdAuth.md) |
+| Manage the directory | [Users](docs/contacts/users.md) · [Departments](docs/contacts/departments.md) · [Groups](docs/contacts/groups.md) · [Full replacement](docs/contacts/organization.md) |
+| Authenticate users | [Single sign-on](docs/auth/sso.md) · [Third-party authentication](docs/auth/third-party.md) |
 | Work with files | [Upload and download media](docs/media/files.md) · [Read chat archives](docs/media/archives.md) |
 | Receive callbacks | [HTTP handlers](docs/callback/README.md#http-接入) · [Application messages](docs/callback/README.md#应用消息) · [Session audits](docs/callback/README.md#会话审计) · [Sign-in](docs/callback/README.md#第三方认证回调) · [Directory jobs](docs/callback/README.md#全量覆盖完成通知) |
 | Configure the client | [Request options](docs/client.md#set-request-options) · [Access tokens](docs/client.md#access-tokens) · [Errors and retries](docs/errors.md) |

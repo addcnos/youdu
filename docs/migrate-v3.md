@@ -74,14 +74,14 @@ return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 
 | 场景 | v2 | v3 |
 | --- | --- | --- |
-| [用户查询](enterprise_contacts/users.md#获取用户信息) | `GetUser`、`GetDeptUserList`、`GetDeptUserSimpleList` | `Users.Get`、`Users.List`、`Users.ListSummaries` |
-| [用户写入](enterprise_contacts/users.md#创建用户) | `CreateUser`、`UpdateUser`、`UpdateUserPosition` | `Users.Create`、`Users.Update`、`Users.UpdatePosition` |
-| [激活状态与删除](enterprise_contacts/users.md#查询用户激活状态) | `GetUserEnableState`、`UpdateUserEnableState`、`DeleteUser`、`BatchDeleteUser` | `Users.State`、`Users.SetState`、`Users.Delete`、`Users.BatchDelete` |
-| [部门查询](enterprise_contacts/departments.md) | `GetDeptList`、`GetDeptAliasList`、`GetDeptIDByAlias` | `Departments.List(ctx, id)`、`Departments.Aliases`、`Departments.IDByAlias`。根部门用 `0`。 |
-| [部门写入](enterprise_contacts/departments.md#创建部门) | `CreateDept`、`UpdateDept`、`DeleteDept` | `Departments.Create`、`Departments.Update`、`Departments.Delete` |
-| [群查询](enterprise_contacts/groups.md) | `GetGroupInfo`、`GetGroupList`、`IsGroupMember` | `Groups.Get`、`Groups.List` 或 `Groups.ListByUser`、`Groups.IsMember` |
-| [群写入](enterprise_contacts/groups.md#创建群) | `CreateGroup`、`UpdateGroup`、`DeleteGroup`、`AddGroupMember`、`DelGroupMember` | `Groups.Create`、`Groups.Rename`、`Groups.Delete`、`Groups.AddMembers`、`Groups.RemoveMembers` |
-| [单点登录](sso/README.md) | `Identify` | `SSO.Identify(ctx, token)` 返回 `*youdu.Identity`。读取 `Account` 和 `Name`，无需再解包 `userInfo`。 |
+| [用户查询](contacts/users.md) | `GetUser`、`GetDeptUserList`、`GetDeptUserSimpleList` | `Users.Get`、`Users.List`、`Users.ListSummaries` |
+| [用户写入](contacts/users.md) | `CreateUser`、`UpdateUser`、`UpdateUserPosition` | `Users.Create`、`Users.Update`、`Users.UpdatePosition` |
+| [激活状态与删除](contacts/employment.md) | `GetUserEnableState`、`UpdateUserEnableState`、`DeleteUser`、`BatchDeleteUser` | `Users.State`、`Users.SetState`、`Users.Delete`、`Users.BatchDelete` |
+| [部门查询](contacts/departments.md) | `GetDeptList`、`GetDeptAliasList`、`GetDeptIDByAlias` | `Departments.List(ctx, id)`、`Departments.Aliases`、`Departments.IDByAlias`。根部门用 `0`。 |
+| [部门写入](contacts/departments.md) | `CreateDept`、`UpdateDept`、`DeleteDept` | `Departments.Create`、`Departments.Update`、`Departments.Delete` |
+| [群查询](contacts/groups.md) | `GetGroupInfo`、`GetGroupList`、`IsGroupMember` | `Groups.Get`、`Groups.List` 或 `Groups.ListByUser`、`Groups.IsMember` |
+| [群写入](contacts/groups.md) | `CreateGroup`、`UpdateGroup`、`DeleteGroup`、`AddGroupMember`、`DelGroupMember` | `Groups.Create`、`Groups.Rename`、`Groups.Delete`、`Groups.AddMembers`、`Groups.RemoveMembers` |
+| [单点登录](auth/sso.md) | `Identify` | `SSO.Identify(ctx, token)` 返回 `*youdu.Identity`。读取 `Account` 和 `Name`，无需再解包 `userInfo`。 |
 | [会话](sessions/manage.md) | `CreateSession`、`GetSession`、`UpdateSession` | `Sessions.Create`、`Sessions.Get`、`Sessions.Update` |
 | [素材](media/files.md) | `UploadMedia`、`SearchMedia`、`GetMedia` | `Media.Upload`、`Media.Info`、`Media.Download`。均返回 `*youdu.MediaInfo`，下载正文写入 `io.Writer`。 |
 | [弹窗](messages/popup.md) | `SendPopWindowMessage` | `Messages.Popup(ctx, to, req)`，收件人单独指定。 |

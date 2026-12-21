@@ -72,7 +72,7 @@ make lint
 | [第三方登录](https://youdu.cn/doc#41-148) | `TestSetAuth` 和 `TestBusinessCallback` 分别覆盖认证设置与同步校验。仅 `AuthAccepted` 且无错误时允许登录。 | 先配置回调，再用专用账号验证正确、拒绝和超时路径。 |
 | [全量覆盖通知](https://youdu.cn/doc#41-150) | 字段说明要求明文 `packageId`，应答段给出全局成功码。`TestBusinessCallback` 分别覆盖 `job.Ack()` 与 `callback.Success()`。 | 备份并核对隔离通讯录的完整快照。两次独立试验各用一种应答，记录服务版本、服务端确认及是否停止重投。 |
 
-**全量覆盖会影响未列出的成员和部门。** `Organization.ReplaceAll` 返回任务 ID 只表示已受理。用 `Organization.Job` 和 `JobResult.Succeeded()` 判断执行结果。应答成功只表示收到通知，不能据此判定任务成功。详见[全量覆盖指南](enterprise_contacts/organization.md)。
+**全量覆盖会影响未列出的成员和部门。** `Organization.ReplaceAll` 返回任务 ID 只表示已受理。用 `Organization.Job` 和 `JobResult.Succeeded()` 判断执行结果。应答成功只表示收到通知，不能据此判定任务成功。详见[全量覆盖指南](contacts/organization.md)。
 
 ## 公开 API 的验收依据
 
@@ -80,10 +80,10 @@ make lint
 | --- | --- | --- |
 | 1. 按资源分组，服务对外提供接口 | [客户端](../client.go) | `TestPublicAPI` 检查 10 个服务字段和 47 个旧方法 |
 | 2. 接收人与内容独立构造 | [发送示例](../example_message_test.go) | `TestSendText`、`TestSessionSend` |
-| 3. 直接返回业务结果或错误，通讯录对象用指针 | [用户查询](enterprise_contacts/users.md#获取用户信息) | `TestUsersRead`、`TestDepartmentRead`、`TestGroupsRead` |
+| 3. 直接返回业务结果或错误，通讯录对象用指针 | [用户查询](contacts/users.md) | `TestUsersRead`、`TestDepartmentRead`、`TestGroupsRead` |
 | 4. 根包管理主动调用，回调独立 | [迁移指南](migrate-v3.md) | `go doc -all .` 和 `go doc -all ./callback` |
 | 5. 四个必填参数与可选配置 | [初始化](../README.md#quick-start) | `TestClientOptions`、`TestMigrationExample` |
-| 6. 请求结构按值传递，局部更新区分零值 | [更新用户](enterprise_contacts/users.md#更新用户) | `TestUsersWrite` |
+| 6. 请求结构按值传递，局部更新区分零值 | [更新用户](contacts/users.md) | `TestUsersWrite` |
 | 7. 默认按业务操作决定重试 | [重试规则](errors.md) | `TestRetryPolicy`、`TestUserStateDelete` |
 | 8. 凭证自动刷新，可替换提供方 | [凭证接口](../token.go) | `TestTokenProvider` |
 | 9. 客户端和请求选项分开，复用 `WithUserAgent` | [选项](migrate-v3.md#构造与选项) | `TestClientOptions`、`TestIdentify` |

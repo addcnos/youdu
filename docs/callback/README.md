@@ -110,7 +110,7 @@ func auditEndpoint(
 
 ### 第三方认证回调
 
-启用[第三方认证](../enterprise_contacts/thirdAuth.md)前，先将登录回调地址挂到 `callback.NewAuthHandler`。它完成验签和解密，再同步调用业务方提供的验证函数。下例的 `check` 接收账号和用户输入的原始密码，返回账号是否存在、密码是否匹配以及调用错误。
+启用[第三方认证](../auth/third-party.md)前，先将登录回调地址挂到 `callback.NewAuthHandler`。它完成验签和解密，再同步调用业务方提供的验证函数。下例的 `check` 接收账号和用户输入的原始密码，返回账号是否存在、密码是否匹配以及调用错误。
 
 ```go
 func authEndpoint(
@@ -146,7 +146,7 @@ func authEndpoint(
 
 ### 全量覆盖完成通知
 
-[发起全量覆盖](../enterprise_contacts/organization.md#发起全量覆盖)时配置通知地址和签名 Token。用该 Token 与对应应用凭据创建 `codec`，在通知地址挂载以下处理器。仅接收 `sysOrgAssistant` 发来的 `event` 中类型为 `org_replace_all` 的结果。
+[发起全量覆盖](../contacts/organization.md)时配置通知地址和签名 Token。用该 Token 与对应应用凭据创建 `codec`，在通知地址挂载以下处理器。仅接收 `sysOrgAssistant` 发来的 `event` 中类型为 `org_replace_all` 的结果。
 
 ```go
 func jobEndpoint(

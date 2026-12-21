@@ -11,10 +11,10 @@ You can handle incoming events without creating an outbound client.
 | Notify people as an application | [Text, links and attachments](messages/send.md) · [System, SMS and mail](messages/notifications.md) · [Badges and popups](messages/popup.md) |
 | Chat as a user | [Send a direct or group message](sessions/messages.md) · [Manage multi-user sessions](sessions/manage.md) |
 | Work with files | [Upload and download media](media/files.md) · [Read a chat export from a custom menu](media/archives.md) |
-| Manage employee accounts | [Profiles and memberships](enterprise_contacts/users.md) · [Account status, departures and reinstatement](enterprise_contacts/users.md#查询用户激活状态) · [Avatars](enterprise_contacts/users.md#设置用户头像) |
-| Organize the directory | [Departments](enterprise_contacts/departments.md) · [Directory groups](enterprise_contacts/groups.md) · [Replace the directory and track the job](enterprise_contacts/organization.md) |
-| Sign users in | [Verify a Youdu identity token](sso/README.md) · [Use an external password verifier](enterprise_contacts/thirdAuth.md) |
-| Receive events | [Application messages and SMS](callback/README.md#应用消息) · [Session audits](callback/README.md#会话审计) · [Login requests](callback/README.md#第三方认证回调) · [Directory job notifications](callback/README.md#全量覆盖完成通知) |
+| Manage employee accounts | [Profiles and memberships](contacts/users.md) · [Account status, departures and reinstatement](contacts/employment.md) · [Avatars](contacts/avatars.md) |
+| Organize the directory | [Departments](contacts/departments.md) · [Directory groups](contacts/groups.md) · [Replace the directory and track the job](contacts/organization.md) |
+| Sign users in | [Verify a Youdu identity token](auth/sso.md) · [Use an external password verifier](auth/third-party.md) |
+| Receive events | [Application messages and SMS](callback/README.md#应用消息) · [Session audits](callback/README.md#会话审计) · [Login requests](auth/third-party.md#handle-login-requests) · [Directory job notifications](contacts/organization.md#receive-completion-notifications) |
 | Integrate with an existing server | [Register an HTTP handler](callback/README.md) · [Parse and reply to callbacks manually](callback/README.md#解析事件) |
 
 ## Configure and troubleshoot

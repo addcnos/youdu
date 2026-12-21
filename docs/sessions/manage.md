@@ -4,7 +4,7 @@
 
 Create a session when several people need to chat. For a one-to-one message,
 [use a direct recipient](messages.md#send-a-direct-message) without creating a session.
-A [directory group](../enterprise_contacts/groups.md) has a separate ID.
+A [directory group](../contacts/groups.md) has a separate ID.
 
 ## Create a session
 

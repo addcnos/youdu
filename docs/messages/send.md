@@ -57,7 +57,7 @@ return client.Messages.Send(ctx, to, link)
 ```
 
 Links open directly by default. Use `link.WithSSO()` only for a trusted
-[sign-in endpoint](../sso/README.md). Youdu appends `userName` and `token`
+[sign-in endpoint](../auth/sso.md). Youdu appends `userName` and `token`
 to the URL. Keep link titles within 64 characters.
 
 ## Publish articles

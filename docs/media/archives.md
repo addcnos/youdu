@@ -1,6 +1,6 @@
 # Read a chat export from a custom menu
 
-[All guides](../README.md) · [Single sign-on](../sso/README.md) · [Youdu API](https://youdu.cn/doc#41-145)
+[All guides](../README.md) · [Single sign-on](../auth/sso.md) · [Youdu API](https://youdu.cn/doc#41-145)
 
 When a user selects messages and opens a custom menu, Youdu redirects the
 browser to your service with `token` and `file_id`. The token identifies the

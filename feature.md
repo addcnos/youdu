@@ -16,7 +16,7 @@
 | POST | `/cgi/msg/send` | [发送应用消息](docs/messages/send.md) | `Messages.Send` | `TestSendText`、`TestAppContent`、`TestNoticeContent` |
 | POST | `/cgi/set.ent.notice` | [设置角标](docs/messages/popup.md) **新增** | `Messages.SetBadge` | `TestBadgePopup` |
 | POST | `/cgi/popwindow` | [发送弹窗消息](docs/messages/popup.md) | `Messages.Popup` | `TestBadgePopup` |
-| GET | `/cgi/identify` | [验证身份](docs/sso/README.md) | `SSO.Identify` | `TestIdentify` |
+| GET | `/cgi/identify` | [验证身份](docs/auth/sso.md) | `SSO.Identify` | `TestIdentify` |
 
 ## 会话与菜单
 
@@ -32,54 +32,54 @@
 
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/dept/create` | [创建部门](docs/enterprise_contacts/departments.md#创建部门) | `Departments.Create` | `TestDepartmentWrite` |
-| POST | `/cgi/dept/update` | [更新部门](docs/enterprise_contacts/departments.md#更新部门) | `Departments.Update` | `TestDepartmentWrite` |
-| GET | `/cgi/dept/delete` | [删除部门](docs/enterprise_contacts/departments.md#删除部门) | `Departments.Delete` | `TestDepartmentWrite` |
-| GET | `/cgi/dept/list` | [获取部门列表](docs/enterprise_contacts/departments.md#获取部门列表) | `Departments.List` | `TestDepartmentRead` |
-| GET | `/cgi/dept/getid` | [获取部门别名列表](docs/enterprise_contacts/departments.md#获取部门别名列表)、[按别名查询部门 ID](docs/enterprise_contacts/departments.md#按别名查询部门-id) | `Departments.Aliases`、`Departments.IDByAlias` | `TestDepartmentRead` |
-| POST | `/cgi/dept/sort` | [调整部门排序](docs/enterprise_contacts/departments.md#调整部门排序) **新增** | `Departments.MoveAfter` | `TestDepartmentWrite` |
+| POST | `/cgi/dept/create` | [创建部门](docs/contacts/departments.md) | `Departments.Create` | `TestDepartmentWrite` |
+| POST | `/cgi/dept/update` | [更新部门](docs/contacts/departments.md) | `Departments.Update` | `TestDepartmentWrite` |
+| GET | `/cgi/dept/delete` | [删除部门](docs/contacts/departments.md) | `Departments.Delete` | `TestDepartmentWrite` |
+| GET | `/cgi/dept/list` | [获取部门列表](docs/contacts/departments.md) | `Departments.List` | `TestDepartmentRead` |
+| GET | `/cgi/dept/getid` | [获取部门别名列表](docs/contacts/departments.md)、[按别名查询部门 ID](docs/contacts/departments.md) | `Departments.Aliases`、`Departments.IDByAlias` | `TestDepartmentRead` |
+| POST | `/cgi/dept/sort` | [调整部门排序](docs/contacts/departments.md) **新增** | `Departments.MoveAfter` | `TestDepartmentWrite` |
 
 ## 用户与认证
 
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/user/create` | [创建用户](docs/enterprise_contacts/users.md#创建用户) | `Users.Create` | `TestUsersWrite` |
-| POST | `/cgi/user/update` | [更新用户](docs/enterprise_contacts/users.md#更新用户) | `Users.Update` | `TestUsersWrite` |
-| POST | `/cgi/user/positionupdate` | [更新用户部门职务信息](docs/enterprise_contacts/users.md#更新用户部门职务信息) | `Users.UpdatePosition` | `TestUsersWrite` |
-| GET | `/cgi/user/delete` | [删除用户](docs/enterprise_contacts/users.md#删除用户) | `Users.Delete` | `TestUserStateDelete` |
-| POST | `/cgi/user/batchdelete` | [批量删除用户](docs/enterprise_contacts/users.md#批量删除用户) | `Users.BatchDelete` | `TestUserStateDelete` |
-| GET | `/cgi/user/get` | [获取用户信息](docs/enterprise_contacts/users.md#获取用户信息) | `Users.Get` | `TestUsersRead` |
-| GET | `/cgi/user/list` | [获取部门用户详细信息](docs/enterprise_contacts/users.md#获取部门用户详细信息) | `Users.List` | `TestUsersRead` |
-| GET | `/cgi/user/simplelist` | [获取部门用户](docs/enterprise_contacts/users.md#获取部门用户) | `Users.ListSummaries` | `TestUsersRead` |
-| POST | `/cgi/avatar/set` | [设置用户头像](docs/enterprise_contacts/users.md#设置用户头像) **新增** | `Users.SetAvatar` | `TestUserAvatar` |
-| GET | `/cgi/avatar/get` | [获取用户头像](docs/enterprise_contacts/users.md#获取用户头像) **新增** | `Users.Avatar` | `TestUserAvatar` |
-| POST | `/cgi/user/extend/update` | [更新扩展属性](docs/enterprise_contacts/users.md#更新用户拓展属性字段) **新增** | `Users.SetPasswordChangeRequired` | `TestUsersWrite` |
-| GET | `/cgi/user/enable/state` | [查询用户激活状态](docs/enterprise_contacts/users.md#查询用户激活状态) | `Users.State` | `TestUserStateDelete` |
-| POST | `/cgi/user/enable/stateupdate` | [修改用户激活状态](docs/enterprise_contacts/users.md#修改用户激活状态) | `Users.SetState` | `TestUserStateDelete` |
-| POST | `/cgi/user/quit` | [用户离职](docs/enterprise_contacts/users.md#用户离职) **新增** | `Users.Quit` | `TestEmployment` |
-| POST | `/cgi/user/restore` | [恢复离职用户](docs/enterprise_contacts/users.md#恢复离职用户) **新增** | `Users.Restore` | `TestEmployment` |
-| POST | `/cgi/user/quit/search` | [查询离职人员](docs/enterprise_contacts/users.md#查询离职人员) **新增** | `Users.SearchQuit` | `TestEmployment` |
-| POST | `/cgi/user/setauth` | [设置认证信息](docs/enterprise_contacts/thirdAuth.md#设置认证信息) **新增** | `Auth.Set` | `TestSetAuth` |
+| POST | `/cgi/user/create` | [创建用户](docs/contacts/users.md) | `Users.Create` | `TestUsersWrite` |
+| POST | `/cgi/user/update` | [更新用户](docs/contacts/users.md) | `Users.Update` | `TestUsersWrite` |
+| POST | `/cgi/user/positionupdate` | [更新用户部门职务信息](docs/contacts/users.md) | `Users.UpdatePosition` | `TestUsersWrite` |
+| GET | `/cgi/user/delete` | [删除用户](docs/contacts/employment.md) | `Users.Delete` | `TestUserStateDelete` |
+| POST | `/cgi/user/batchdelete` | [批量删除用户](docs/contacts/employment.md) | `Users.BatchDelete` | `TestUserStateDelete` |
+| GET | `/cgi/user/get` | [获取用户信息](docs/contacts/users.md) | `Users.Get` | `TestUsersRead` |
+| GET | `/cgi/user/list` | [获取部门用户详细信息](docs/contacts/users.md) | `Users.List` | `TestUsersRead` |
+| GET | `/cgi/user/simplelist` | [获取部门用户](docs/contacts/users.md) | `Users.ListSummaries` | `TestUsersRead` |
+| POST | `/cgi/avatar/set` | [设置用户头像](docs/contacts/avatars.md) **新增** | `Users.SetAvatar` | `TestUserAvatar` |
+| GET | `/cgi/avatar/get` | [获取用户头像](docs/contacts/avatars.md) **新增** | `Users.Avatar` | `TestUserAvatar` |
+| POST | `/cgi/user/extend/update` | [更新扩展属性](docs/contacts/users.md) **新增** | `Users.SetPasswordChangeRequired` | `TestUsersWrite` |
+| GET | `/cgi/user/enable/state` | [查询用户激活状态](docs/contacts/employment.md) | `Users.State` | `TestUserStateDelete` |
+| POST | `/cgi/user/enable/stateupdate` | [修改用户激活状态](docs/contacts/employment.md) | `Users.SetState` | `TestUserStateDelete` |
+| POST | `/cgi/user/quit` | [用户离职](docs/contacts/employment.md) **新增** | `Users.Quit` | `TestEmployment` |
+| POST | `/cgi/user/restore` | [恢复离职用户](docs/contacts/employment.md) **新增** | `Users.Restore` | `TestEmployment` |
+| POST | `/cgi/user/quit/search` | [查询离职人员](docs/contacts/employment.md) **新增** | `Users.SearchQuit` | `TestEmployment` |
+| POST | `/cgi/user/setauth` | [设置认证信息](docs/auth/third-party.md) **新增** | `Auth.Set` | `TestSetAuth` |
 
 ## 群
 
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/group/create` | [创建群](docs/enterprise_contacts/groups.md#创建群) | `Groups.Create` | `TestGroupsWrite` |
-| GET | `/cgi/group/delete` | [删除群](docs/enterprise_contacts/groups.md#删除群) | `Groups.Delete` | `TestGroupsWrite` |
-| POST | `/cgi/group/update` | [修改群名称](docs/enterprise_contacts/groups.md#修改群名称) | `Groups.Rename` | `TestGroupsWrite` |
-| GET | `/cgi/group/info` | [查看群信息](docs/enterprise_contacts/groups.md#查看群信息) | `Groups.Get` | `TestGroupsRead` |
-| GET | `/cgi/group/list` | [群列表](docs/enterprise_contacts/groups.md#群列表)、[按用户查询群](docs/enterprise_contacts/groups.md#按用户查询群) | `Groups.List`、`Groups.ListByUser` | `TestGroupsRead` |
-| POST | `/cgi/group/addmember` | [添加群成员](docs/enterprise_contacts/groups.md#添加群成员) | `Groups.AddMembers` | `TestGroupsWrite` |
-| POST | `/cgi/group/delmember` | [删除群成员](docs/enterprise_contacts/groups.md#删除群成员) | `Groups.RemoveMembers` | `TestGroupsWrite` |
-| GET | `/cgi/group/ismember` | [查询用户是否为群成员](docs/enterprise_contacts/groups.md#查询用户是否为群成员) | `Groups.IsMember` | `TestGroupsRead` |
+| POST | `/cgi/group/create` | [创建群](docs/contacts/groups.md) | `Groups.Create` | `TestGroupsWrite` |
+| GET | `/cgi/group/delete` | [删除群](docs/contacts/groups.md) | `Groups.Delete` | `TestGroupsWrite` |
+| POST | `/cgi/group/update` | [修改群名称](docs/contacts/groups.md) | `Groups.Rename` | `TestGroupsWrite` |
+| GET | `/cgi/group/info` | [查看群信息](docs/contacts/groups.md) | `Groups.Get` | `TestGroupsRead` |
+| GET | `/cgi/group/list` | [群列表](docs/contacts/groups.md)、[按用户查询群](docs/contacts/groups.md) | `Groups.List`、`Groups.ListByUser` | `TestGroupsRead` |
+| POST | `/cgi/group/addmember` | [添加群成员](docs/contacts/groups.md) | `Groups.AddMembers` | `TestGroupsWrite` |
+| POST | `/cgi/group/delmember` | [删除群成员](docs/contacts/groups.md) | `Groups.RemoveMembers` | `TestGroupsWrite` |
+| GET | `/cgi/group/ismember` | [查询用户是否为群成员](docs/contacts/groups.md) | `Groups.IsMember` | `TestGroupsRead` |
 
 ## 全量覆盖
 
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/org/replaceall` | [发起全量覆盖](docs/enterprise_contacts/organization.md#发起全量覆盖) **新增** | `Organization.ReplaceAll` | `TestReplaceAll` |
-| GET | `/cgi/getjobresult` | [获取全量覆盖结果](docs/enterprise_contacts/organization.md#获取全量覆盖结果) **新增** | `Organization.Job` | `TestReplaceAll` |
+| POST | `/cgi/org/replaceall` | [发起全量覆盖](docs/contacts/organization.md) **新增** | `Organization.ReplaceAll` | `TestReplaceAll` |
+| GET | `/cgi/getjobresult` | [获取全量覆盖结果](docs/contacts/organization.md) **新增** | `Organization.Job` | `TestReplaceAll` |
 
 ## 素材
 

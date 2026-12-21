@@ -4,7 +4,7 @@
 
 Use `client.Media` for attachments. For a ZIP selected through a custom
 menu, see [chat exports](archives.md). User profile pictures have a
-[separate avatar API](../enterprise_contacts/users.md#设置用户头像).
+[separate avatar API](../contacts/avatars.md).
 
 ## Upload a file
 
