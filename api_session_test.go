@@ -309,15 +309,23 @@ func testSessionResponse(t *testing.T) {
 	for _, tc := range []struct{ name, body string }{
 		{"missing ciphertext", messageOK},
 		{"missing session ID", sessionResult(t, `{"title":"unknown"}`)},
-		{"overflow", sessionResult(t, `{"sessionId":"id","version":9223372036854775808}`)},
+		{"different session ID", sessionResult(t, `{"sessionId":"another"}`)},
+		{"duplicate session ID", sessionResult(t, fmt.Sprintf(`{"sessionId":"another","sessionId":%q}`, sessionID))},
+		{"ambiguous session ID", sessionResult(t, fmt.Sprintf(`{"SessionID":"another","sessionId":%q}`, sessionID))},
+		{"overflow", sessionResult(t, fmt.Sprintf(`{"sessionId":%q,"version":9223372036854775808}`, sessionID))},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = io.WriteString(w, tc.body)
 			}), youdu.WithTokenProvider(&messageProvider{}))
 			got, err := client.Sessions.Get(t.Context(), sessionID)
-			require.Error(t, err)
+			assert.Error(t, err)
 			assert.True(t, got == nil, "unexpected session after decoding failure")
+			got, err = client.Sessions.Update(t.Context(), youdu.UpdateSessionRequest{
+				ID: sessionID, Operator: sessionOwner, Title: new(sessionTitle),
+			})
+			assert.Error(t, err)
+			assert.True(t, got == nil, "unexpected session after update decoding failure")
 		})
 	}
 }
