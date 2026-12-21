@@ -1,114 +1,119 @@
-# 有度服务端 API 覆盖表
+# Youdu server API coverage
 
-[快速开始](README.md#quick-start) · [迁移指南](docs/migration/v2-to-v3.md) · [验证记录与已知限制](docs/reference/verification.md)
+[All guides](docs/README.md) · [Go reference](https://pkg.go.dev/github.com/addcnos/youdu/v3) · [Server compatibility](docs/reference/compatibility.md) · [Verification](docs/reference/verification.md)
 
-有度 Go SDK v3 覆盖 **46 条主动请求路径**。以 [v2 基线](https://github.com/addcnos/youdu/tree/386068a892e6cf50d64da49d62fa51886bae5955) 的 34 条为起点，表中标有**新增**的 12 条为 v3 补齐的路径。点击操作名查看用法。测试使用模拟服务，真实部署的兼容性见验证记录。
+Find an SDK method by HTTP path or follow an example to use it. The tables
+cover **46 distinct outbound paths**. Service names omit the `client.` prefix.
+The SDK fetches tokens automatically. It chooses [retries](docs/errors.md)
+by operation, including when a write uses GET.
 
-服务入口省略 `client.` 前缀。内置凭证由 SDK 按需获取，`TokenProvider.Token` 是自定义凭证实现的入口。默认[重试策略](docs/errors.md)只允许明确可重放的查询重试一次，删除等写操作即使用 GET 也不会自动重发。
+[Application messages and tokens](#application-messages-and-tokens) · [Sessions and exports](#sessions-and-exports) · [Accounts](#accounts) · [Departments](#departments) · [Groups](#groups) · [Directory replacement](#directory-replacement) · [Authentication](#authentication) · [Media](#media) · [Message content](#message-content) · [Callbacks](#callbacks)
 
-[应用与单点登录](#应用与单点登录) · [会话与菜单](#会话与菜单) · [部门](#部门) · [用户与认证](#用户与认证) · [群](#群) · [全量覆盖](#全量覆盖) · [素材](#素材) · [消息类型](#消息类型) · [回调](#回调)
+## Application messages and tokens
 
-## 应用与单点登录
-
-| 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
+| Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/gettoken` | [自动获取应用凭证](docs/client.md#access-tokens) | `TokenProvider.Token` | `TestTokenProvider` |
-| POST | `/cgi/msg/send` | [发送应用消息](docs/messages/send.md) | `Messages.Send` | `TestSendText`、`TestAppContent`、`TestNoticeContent` |
-| POST | `/cgi/set.ent.notice` | [设置角标](docs/messages/popup.md) **新增** | `Messages.SetBadge` | `TestBadgePopup` |
-| POST | `/cgi/popwindow` | [发送弹窗消息](docs/messages/popup.md) | `Messages.Popup` | `TestBadgePopup` |
-| GET | `/cgi/identify` | [验证身份](docs/auth/sso.md) | `SSO.Identify` | `TestIdentify` |
+| POST | `/cgi/gettoken` | [Access tokens](docs/client.md#access-tokens) | `TokenProvider.Token` | `TestTokenProvider` |
+| POST | `/cgi/msg/send` | [Send a message](docs/messages/send.md#send-text) | `Messages.Send` | `TestSendText,TestAppContent,TestNoticeContent` |
+| POST | `/cgi/set.ent.notice` | [Set a badge](docs/messages/popup.md#set-a-badge) | `Messages.SetBadge` | `TestBadgePopup` |
+| POST | `/cgi/popwindow` | [Show a popup](docs/messages/popup.md#show-a-popup) | `Messages.Popup` | `TestBadgePopup` |
 
-## 会话与菜单
+## Sessions and exports
 
-| 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
+| Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/session/create` | [创建会话](docs/sessions/manage.md) | `Sessions.Create` | `TestSessionLifecycle` |
-| GET | `/cgi/session/get` | [获取会话](docs/sessions/manage.md) | `Sessions.Get` | `TestSessionLifecycle` |
-| POST | `/cgi/session/update` | [修改会话](docs/sessions/manage.md) | `Sessions.Update` | `TestSessionLifecycle` |
-| POST | `/cgi/session/send` | [发送会话消息](docs/sessions/messages.md) | `Sessions.Send` | `TestSessionSend` |
-| POST | `/cgi/session/msg/download.zip` | [下载消息数据](docs/media/archives.md) **新增** | `Menus.Download` | `TestMenuArchive` |
+| POST | `/cgi/session/create` | [Create a session](docs/sessions/manage.md#create-a-session) | `Sessions.Create` | `TestSessionLifecycle` |
+| GET | `/cgi/session/get` | [Get a session](docs/sessions/manage.md#get-a-session) | `Sessions.Get` | `TestSessionLifecycle` |
+| POST | `/cgi/session/update` | [Update a session](docs/sessions/manage.md#update-a-session) | `Sessions.Update` | `TestSessionLifecycle` |
+| POST | `/cgi/session/send` | [Send a message](docs/sessions/messages.md) | `Sessions.Send` | `TestSessionSend` |
+| POST | `/cgi/session/msg/download.zip` | [Download a chat export](docs/media/archives.md#authorize-and-download-the-zip) | `Menus.Download` | `TestMenuArchive` |
 
-## 部门
+## Accounts
 
-| 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
+| Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/dept/create` | [创建部门](docs/contacts/departments.md) | `Departments.Create` | `TestDepartmentWrite` |
-| POST | `/cgi/dept/update` | [更新部门](docs/contacts/departments.md) | `Departments.Update` | `TestDepartmentWrite` |
-| GET | `/cgi/dept/delete` | [删除部门](docs/contacts/departments.md) | `Departments.Delete` | `TestDepartmentWrite` |
-| GET | `/cgi/dept/list` | [获取部门列表](docs/contacts/departments.md) | `Departments.List` | `TestDepartmentRead` |
-| GET | `/cgi/dept/getid` | [获取部门别名列表](docs/contacts/departments.md)、[按别名查询部门 ID](docs/contacts/departments.md) | `Departments.Aliases`、`Departments.IDByAlias` | `TestDepartmentRead` |
-| POST | `/cgi/dept/sort` | [调整部门排序](docs/contacts/departments.md) **新增** | `Departments.MoveAfter` | `TestDepartmentWrite` |
+| GET | `/cgi/user/get` | [Get a profile](docs/contacts/users.md#get-a-user) | `Users.Get` | `TestUsersRead` |
+| GET | `/cgi/user/list` | [List full profiles](docs/contacts/users.md#list-department-members) | `Users.List` | `TestUsersRead` |
+| GET | `/cgi/user/simplelist` | [List summaries](docs/contacts/users.md#list-department-members) | `Users.ListSummaries` | `TestUsersRead` |
+| POST | `/cgi/user/create` | [Create a user](docs/contacts/users.md#create-a-user) | `Users.Create` | `TestUsersWrite` |
+| POST | `/cgi/user/update` | [Update a profile](docs/contacts/users.md#update-a-profile) | `Users.Update` | `TestUsersWrite` |
+| POST | `/cgi/user/positionupdate` | [Change a position](docs/contacts/users.md#update-a-position) | `Users.UpdatePosition` | `TestUsersWrite` |
+| POST | `/cgi/user/extend/update` | [Require a password change](docs/contacts/users.md#require-a-password-change) | `Users.SetPasswordChangeRequired` | `TestUsersWrite` |
+| POST | `/cgi/avatar/set` | [Set an avatar](docs/contacts/avatars.md#set-an-avatar) | `Users.SetAvatar` | `TestUserAvatar` |
+| GET | `/cgi/avatar/get` | [Download an avatar](docs/contacts/avatars.md#download-an-avatar) | `Users.Avatar` | `TestUserAvatar` |
+| GET | `/cgi/user/enable/state` | [Check activation](docs/contacts/employment.md#check-activation) | `Users.State` | `TestUserStateDelete` |
+| POST | `/cgi/user/enable/stateupdate` | [Change activation](docs/contacts/employment.md#change-activation) | `Users.SetState` | `TestUserStateDelete` |
+| POST | `/cgi/user/quit` | [Record departures](docs/contacts/employment.md#mark-users-as-departed) | `Users.Quit` | `TestEmployment` |
+| POST | `/cgi/user/quit/search` | [Find former employees](docs/contacts/employment.md#search-former-employees) | `Users.SearchQuit` | `TestEmployment` |
+| POST | `/cgi/user/restore` | [Reinstate a user](docs/contacts/employment.md#reinstate-a-user) | `Users.Restore` | `TestEmployment` |
+| GET | `/cgi/user/delete` | [Delete a user](docs/contacts/employment.md#delete-accounts) | `Users.Delete` | `TestUserStateDelete` |
+| POST | `/cgi/user/batchdelete` | [Delete a batch](docs/contacts/employment.md#delete-accounts) | `Users.BatchDelete` | `TestUserStateDelete` |
 
-## 用户与认证
+## Departments
 
-| 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
+| Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/user/create` | [创建用户](docs/contacts/users.md) | `Users.Create` | `TestUsersWrite` |
-| POST | `/cgi/user/update` | [更新用户](docs/contacts/users.md) | `Users.Update` | `TestUsersWrite` |
-| POST | `/cgi/user/positionupdate` | [更新用户部门职务信息](docs/contacts/users.md) | `Users.UpdatePosition` | `TestUsersWrite` |
-| GET | `/cgi/user/delete` | [删除用户](docs/contacts/employment.md) | `Users.Delete` | `TestUserStateDelete` |
-| POST | `/cgi/user/batchdelete` | [批量删除用户](docs/contacts/employment.md) | `Users.BatchDelete` | `TestUserStateDelete` |
-| GET | `/cgi/user/get` | [获取用户信息](docs/contacts/users.md) | `Users.Get` | `TestUsersRead` |
-| GET | `/cgi/user/list` | [获取部门用户详细信息](docs/contacts/users.md) | `Users.List` | `TestUsersRead` |
-| GET | `/cgi/user/simplelist` | [获取部门用户](docs/contacts/users.md) | `Users.ListSummaries` | `TestUsersRead` |
-| POST | `/cgi/avatar/set` | [设置用户头像](docs/contacts/avatars.md) **新增** | `Users.SetAvatar` | `TestUserAvatar` |
-| GET | `/cgi/avatar/get` | [获取用户头像](docs/contacts/avatars.md) **新增** | `Users.Avatar` | `TestUserAvatar` |
-| POST | `/cgi/user/extend/update` | [更新扩展属性](docs/contacts/users.md) **新增** | `Users.SetPasswordChangeRequired` | `TestUsersWrite` |
-| GET | `/cgi/user/enable/state` | [查询用户激活状态](docs/contacts/employment.md) | `Users.State` | `TestUserStateDelete` |
-| POST | `/cgi/user/enable/stateupdate` | [修改用户激活状态](docs/contacts/employment.md) | `Users.SetState` | `TestUserStateDelete` |
-| POST | `/cgi/user/quit` | [用户离职](docs/contacts/employment.md) **新增** | `Users.Quit` | `TestEmployment` |
-| POST | `/cgi/user/restore` | [恢复离职用户](docs/contacts/employment.md) **新增** | `Users.Restore` | `TestEmployment` |
-| POST | `/cgi/user/quit/search` | [查询离职人员](docs/contacts/employment.md) **新增** | `Users.SearchQuit` | `TestEmployment` |
-| POST | `/cgi/user/setauth` | [设置认证信息](docs/auth/third-party.md) **新增** | `Auth.Set` | `TestSetAuth` |
+| GET | `/cgi/dept/list` | [List departments](docs/contacts/departments.md#list-departments) | `Departments.List` | `TestDepartmentRead` |
+| GET | `/cgi/dept/getid` | [List or resolve aliases](docs/contacts/departments.md#resolve-an-alias) | `Departments.Aliases,Departments.IDByAlias` | `TestDepartmentRead` |
+| POST | `/cgi/dept/create` | [Create a department](docs/contacts/departments.md#create-a-department) | `Departments.Create` | `TestDepartmentWrite` |
+| POST | `/cgi/dept/update` | [Move or rename](docs/contacts/departments.md#move-or-rename-a-department) | `Departments.Update` | `TestDepartmentWrite` |
+| POST | `/cgi/dept/sort` | [Reorder siblings](docs/contacts/departments.md#change-sibling-order) | `Departments.MoveAfter` | `TestDepartmentWrite` |
+| GET | `/cgi/dept/delete` | [Delete a department](docs/contacts/departments.md#delete-an-empty-department) | `Departments.Delete` | `TestDepartmentWrite` |
 
-## 群
+## Groups
 
-| 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
+| Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/group/create` | [创建群](docs/contacts/groups.md) | `Groups.Create` | `TestGroupsWrite` |
-| GET | `/cgi/group/delete` | [删除群](docs/contacts/groups.md) | `Groups.Delete` | `TestGroupsWrite` |
-| POST | `/cgi/group/update` | [修改群名称](docs/contacts/groups.md) | `Groups.Rename` | `TestGroupsWrite` |
-| GET | `/cgi/group/info` | [查看群信息](docs/contacts/groups.md) | `Groups.Get` | `TestGroupsRead` |
-| GET | `/cgi/group/list` | [群列表](docs/contacts/groups.md)、[按用户查询群](docs/contacts/groups.md) | `Groups.List`、`Groups.ListByUser` | `TestGroupsRead` |
-| POST | `/cgi/group/addmember` | [添加群成员](docs/contacts/groups.md) | `Groups.AddMembers` | `TestGroupsWrite` |
-| POST | `/cgi/group/delmember` | [删除群成员](docs/contacts/groups.md) | `Groups.RemoveMembers` | `TestGroupsWrite` |
-| GET | `/cgi/group/ismember` | [查询用户是否为群成员](docs/contacts/groups.md) | `Groups.IsMember` | `TestGroupsRead` |
+| GET | `/cgi/group/list` | [List or filter groups](docs/contacts/groups.md#list-groups) | `Groups.List,Groups.ListByUser` | `TestGroupsRead` |
+| GET | `/cgi/group/info` | [Get group details](docs/contacts/groups.md#get-group-details) | `Groups.Get` | `TestGroupsRead` |
+| GET | `/cgi/group/ismember` | [Check membership](docs/contacts/groups.md#check-membership) | `Groups.IsMember` | `TestGroupsRead` |
+| POST | `/cgi/group/create` | [Create a group](docs/contacts/groups.md#create-a-group) | `Groups.Create` | `TestGroupsWrite` |
+| POST | `/cgi/group/update` | [Rename a group](docs/contacts/groups.md#rename-a-group) | `Groups.Rename` | `TestGroupsWrite` |
+| POST | `/cgi/group/addmember` | [Add members](docs/contacts/groups.md#change-membership) | `Groups.AddMembers` | `TestGroupsWrite` |
+| POST | `/cgi/group/delmember` | [Remove members](docs/contacts/groups.md#change-membership) | `Groups.RemoveMembers` | `TestGroupsWrite` |
+| GET | `/cgi/group/delete` | [Delete a group](docs/contacts/groups.md#delete-a-group) | `Groups.Delete` | `TestGroupsWrite` |
 
-## 全量覆盖
+## Directory replacement
 
-| 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
+| Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/org/replaceall` | [发起全量覆盖](docs/contacts/organization.md) **新增** | `Organization.ReplaceAll` | `TestReplaceAll` |
-| GET | `/cgi/getjobresult` | [获取全量覆盖结果](docs/contacts/organization.md) **新增** | `Organization.Job` | `TestReplaceAll` |
+| POST | `/cgi/org/replaceall` | [Submit a snapshot](docs/contacts/organization.md#submit-the-job) | `Organization.ReplaceAll` | `TestReplaceAll` |
+| GET | `/cgi/getjobresult` | [Check job status](docs/contacts/organization.md#check-job-status) | `Organization.Job` | `TestReplaceAll` |
 
-## 素材
+## Authentication
 
-| 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
+| Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/media/upload` | [上传素材文件](docs/media/files.md) | `Media.Upload` | `TestMediaUpload` |
-| POST | `/cgi/media/get` | [下载素材文件](docs/media/files.md) | `Media.Download` | `TestMediaDownload` |
-| POST | `/cgi/media/search` | [查询素材文件信息](docs/media/files.md) | `Media.Info` | `TestMediaUpload` |
+| GET | `/cgi/identify` | [Verify identity](docs/auth/sso.md#verify-the-identity) | `SSO.Identify` | `TestIdentify` |
+| POST | `/cgi/user/setauth` | [Configure sign-in](docs/auth/third-party.md#enable-third-party-authentication) | `Auth.Set` | `TestSetAuth` |
 
-## 消息类型
+## Media
 
-应用消息共用 `Messages.Send`，会话消息共用 `Sessions.Send`。系统通知和邮件通知直接传入结构体。图文、外链等应用消息不能直接用于会话。
+| Method | Path | Example | SDK entry point | Test |
+| --- | --- | --- | --- | --- |
+| POST | `/cgi/media/upload` | [Upload](docs/media/files.md#upload-a-file) | `Media.Upload` | `TestMediaUpload` |
+| POST | `/cgi/media/search` | [Look up metadata](docs/media/files.md#look-up-file-information) | `Media.Info` | `TestMediaUpload` |
+| POST | `/cgi/media/get` | [Download](docs/media/files.md#download-a-file) | `Media.Download` | `TestMediaDownload` |
 
-| 发送入口 | 内容与示例 | 回归测试 |
+## Message content
+
+| Service | Content and examples | Tests |
 | --- | --- | --- |
-| 应用 | [`Text`](docs/messages/send.md) | `TestSendText` |
-| 应用 | [`Image`](docs/messages/send.md)、[`File`](docs/messages/send.md)、[`News`](docs/messages/send.md)、[`Link`](docs/messages/send.md)、[`ExternalLinks`](docs/messages/send.md) | `TestAppContent` |
-| 应用 | [`System{...}`](docs/messages/notifications.md)、[`IncomingSMS`](docs/messages/notifications.md)、[`Mail{...}`](docs/messages/notifications.md) | `TestNoticeContent` |
-| 会话 | [`Text`](docs/sessions/messages.md)、[`Image`](docs/sessions/messages.md)、[`SessionFile`](docs/sessions/messages.md)、[`Voice`](docs/sessions/messages.md)、[`Video`](docs/sessions/messages.md) | `TestSessionSend` |
+| `Messages.Send` | [Text](docs/messages/send.md#send-text), [Image and File](docs/messages/send.md#send-an-image-or-file), [Link](docs/messages/send.md#send-a-link), [News](docs/messages/send.md#publish-articles), [ExternalLinks](docs/messages/send.md#share-external-links) | `TestSendText`, `TestAppContent` |
+| `Messages.Send` | [System](docs/messages/notifications.md#send-a-system-notice), [IncomingSMS](docs/messages/notifications.md#forward-an-sms-reply), [Mail](docs/messages/notifications.md#announce-new-mail) | `TestNoticeContent` |
+| `Sessions.Send` | [Text, Image, SessionFile, Voice and Video](docs/sessions/messages.md#choose-another-message-type) | `TestSessionSend` |
 
-[菜单归档解析](docs/media/archives.md)用 `youdu.ReadArchive` 读取下载后的 ZIP、消息与附件，由 `TestMenuArchive` 覆盖。解析在本地完成，不增加请求路径。[响应页面](docs/media/archives.md)由接入方实现。
+[ReadArchive](docs/media/archives.md#read-messages-and-attachments) parses
+downloaded ZIP files locally. `TestMenuArchive` covers parsing and download.
 
-## 回调
+## Callbacks
 
-四类回调使用独立的接收地址。共用的[验签、解析和应答](docs/callbacks/README.md)由 `TestCallbackCodec` 覆盖。接收回调不计入主动请求。
+Each callback uses a dedicated URL. [Common verification and reply encoding](docs/callbacks/protocol.md)
+are covered by `TestCallbackCodec`. These inbound requests are separate from the outbound tables.
 
-| 事件与示例 | HTTP 处理器 | 手动解析 | 回归测试 |
+| Example | HTTP handler | Manual parser | Test |
 | --- | --- | --- | --- |
-| [应用消息](docs/callbacks/messages.md)与[短信发送结果](docs/callbacks/messages.md#report-sms-delivery) | `callback.NewAppMessageHandler` | `callback.ParseAppMessage` | `TestAppMessageHandler` |
-| [会话审计](docs/callbacks/sessions.md) | `callback.NewSessionHandler` | `callback.ParseSession` | `TestSessionEvents` |
-| [第三方登录认证](docs/auth/third-party.md#handle-login-requests) | `callback.NewAuthHandler` | `callback.ParseAuth` | `TestBusinessCallback` |
-| [全量覆盖完成通知](docs/contacts/organization.md#receive-completion-notifications) | `callback.NewJobHandler` | `callback.ParseJob` | `TestBusinessCallback` |
+| [Application messages and SMS](docs/callbacks/messages.md) | `callback.NewAppMessageHandler` | `callback.ParseAppMessage` | `TestAppMessageHandler` |
+| [Session audits](docs/callbacks/sessions.md) | `callback.NewSessionHandler` | `callback.ParseSession` | `TestSessionEvents` |
+| [Login verification](docs/auth/third-party.md#handle-login-requests) | `callback.NewAuthHandler` | `callback.ParseAuth` | `TestBusinessCallback` |
+| [Directory job notifications](docs/contacts/organization.md#receive-completion-notifications) | `callback.NewJobHandler` | `callback.ParseJob` | `TestBusinessCallback` |

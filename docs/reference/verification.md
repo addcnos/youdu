@@ -44,10 +44,10 @@ examples, on Go 1.26.0, 1.26.12 and 1.27.5. Treat those counts as historical.
 | Client and public API | `TestPublicAPI` checks ten service fields and the removal of 47 flat client methods. `TestClientOptions` checks construction and option validation. |
 | Getting started | [TestMigrationExample](../../example_migration_test.go) checks the root README's first Go example and runs the lookup and send flow against a mock server. |
 | Outbound API | [46 distinct HTTP paths](../../feature.md) with their methods, SDK entry points and protocol tests. The v2 [baseline](https://github.com/addcnos/youdu/tree/386068a892e6cf50d64da49d62fa51886bae5955) had 34 paths. |
-| Messages | Nine application content types and five session types share two send endpoints. See [content coverage](../../feature.md#消息类型). |
+| Messages | Nine application content types and five session types share two send endpoints. See [content coverage](../../feature.md#message-content). |
 | Token and retry behavior | `TestTokenProvider`, `TestRetryPolicy` and `TestUserStateDelete` exercise refresh, invalidation, retry limits and GET writes. |
 | Files | `TestMediaUpload`, `TestMediaDownload`, `TestUserAvatar` and `TestMenuArchive` cover transfers, bounds, invalid responses and archive parsing. |
-| Callbacks | [Four callback categories](../../feature.md#回调) cover signature validation, typed parsing and reply bodies. Inbound events are counted separately from outbound requests. |
+| Callbacks | [Four callback categories](../../feature.md#callbacks) cover signature validation, typed parsing and reply bodies. Inbound events are counted separately from outbound requests. |
 
 ## Reconcile the endpoint list
 

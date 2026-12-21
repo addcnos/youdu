@@ -11,7 +11,7 @@
     <p>The most elegant Go SDK for the <a href="https://youdu.cn/doc#41-135">Youdu (有度) SDK</a>.</p>
 </div>
 
-[Go reference](https://pkg.go.dev/github.com/addcnos/youdu/v3) · [Guides (中文)](docs/README.md) · [API coverage](feature.md) · [Migrate from v2](docs/migration/v2-to-v3.md)
+[Go reference](https://pkg.go.dev/github.com/addcnos/youdu/v3) · [Guides](docs/README.md) · [API coverage](feature.md) · [Migrate from v2](docs/migration/v2-to-v3.md)
 
 ## Features
 
@@ -33,7 +33,8 @@ go get github.com/addcnos/youdu/v3
 
 ## Quick start
 
-This example looks up a member in your directory and sends a greeting on behalf of your application.
+This example looks up a member and sends a greeting from your application.
+For a complete program, follow [Send your first application message](docs/getting-started.md).
 
 Use your Youdu server URL (including `https://` or `http://`), enterprise ID (`buin`),
 application ID, and the application's Base64-encoded AES key. Pass account IDs as
@@ -75,16 +76,16 @@ It never retries a send. If a send times out, check delivery before resending.
 
 ## Guides
 
-The [guides](docs/README.md) include Go examples and explanations in Chinese.
+[Browse all guides](docs/README.md) · [Server compatibility](docs/reference/compatibility.md)
 
 | Task | Examples |
 | --- | --- |
-| Send application notifications | [Messages](docs/messages/send.md) · [Badges and popups](docs/messages/popup.md) |
+| Send application notifications | [Messages](docs/messages/send.md) · [System, SMS and mail](docs/messages/notifications.md) · [Badges and popups](docs/messages/popup.md) |
 | Send messages as a user | [Direct and multi-user messages](docs/sessions/messages.md) · [Manage sessions](docs/sessions/manage.md) |
 | Manage the directory | [Users](docs/contacts/users.md) · [Departments](docs/contacts/departments.md) · [Groups](docs/contacts/groups.md) · [Full replacement](docs/contacts/organization.md) |
 | Authenticate users | [Single sign-on](docs/auth/sso.md) · [Third-party authentication](docs/auth/third-party.md) |
 | Work with files | [Upload and download media](docs/media/files.md) · [Read chat archives](docs/media/archives.md) |
-| Receive callbacks | [HTTP handlers](docs/callbacks/README.md) · [Application messages](docs/callbacks/messages.md) · [Session audits](docs/callbacks/sessions.md) · [Sign-in](docs/auth/third-party.md#handle-login-requests) · [Directory jobs](docs/contacts/organization.md#receive-completion-notifications) |
+| Receive callbacks | [HTTP handlers](docs/callbacks/README.md) · [Application messages](docs/callbacks/messages.md) · [Session audits](docs/callbacks/sessions.md) · [Manual processing](docs/callbacks/protocol.md) |
 | Configure the client | [Request options](docs/client.md#set-request-options) · [Access tokens](docs/client.md#access-tokens) · [Errors and retries](docs/errors.md) |
 
 ## License
