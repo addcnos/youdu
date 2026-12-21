@@ -38,7 +38,7 @@ func TestUserAvatar(t *testing.T) {
 			w.Header().Set("Retry-After", "0")
 			_, _ = io.WriteString(w, mediaTokenError)
 		}), youdu.WithTokenProvider(&messageProvider{}))
-		file := youdu.UploadFile{Reader: strings.NewReader("img"), Size: -1}
+		file := youdu.AvatarUpload(strings.NewReader("img"))
 		var apiErr *youdu.Error
 		require.ErrorAs(t, c.Users.SetAvatar(t.Context(), account, file), &apiErr)
 		assert.EqualValues(t, 1, calls.Load())
@@ -82,7 +82,15 @@ func testSetAvatar(t *testing.T) {
 			_, _ = io.WriteString(w, messageOK)
 		}), youdu.WithTokenProvider(&messageProvider{}), youdu.WithFileLimit(mediaLimit))
 		src := &mediaReader{Reader: bytes.NewReader(data)}
-		file := youdu.UploadFile{Name: "private.png", Reader: src, Size: size}
+		file := youdu.AvatarUpload(src)
+		assert.Equal(t, int64(-1), file.Size)
+		if size >= 0 {
+			original := file
+			file = file.WithSize(size)
+			assert.Equal(t, int64(-1), original.Size)
+			assert.Equal(t, size, file.Size)
+			file.Name = "private.png" // Even an explicit name must stay private.
+		}
 		opt := youdu.WithRequestHeader(userHeader, "upload")
 		require.NoError(t, client.Users.SetAvatar(t.Context(), avatarUser, file, opt))
 		assert.False(t, src.closed)
@@ -124,10 +132,10 @@ func testInvalidAvatar(t *testing.T) {
 	users, ctx := c.Users, t.Context()
 	var src *strings.Reader
 	var dst *bytes.Buffer
-	assert.Error(t, users.SetAvatar(ctx, "", youdu.UploadFile{Reader: strings.NewReader("img"), Size: -1}))
-	assert.Error(t, users.SetAvatar(ctx, account, youdu.UploadFile{Reader: src, Size: -1}))
+	assert.Error(t, users.SetAvatar(ctx, "", youdu.AvatarUpload(strings.NewReader("img"))))
+	assert.Error(t, users.SetAvatar(ctx, account, youdu.AvatarUpload(src)))
 	for _, size := range []int64{-2, -1, 0, 2, 4} {
-		assert.Error(t, users.SetAvatar(ctx, account, youdu.UploadFile{Reader: strings.NewReader("abcd"), Size: size}))
+		assert.Error(t, users.SetAvatar(ctx, account, youdu.AvatarUpload(strings.NewReader("abcd")).WithSize(size)))
 	}
 	assert.Error(t, users.Avatar(ctx, "", youdu.AvatarLarge, io.Discard))
 	assert.Error(t, users.Avatar(ctx, account, 2, io.Discard))

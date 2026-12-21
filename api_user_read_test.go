@@ -35,7 +35,7 @@ func TestUsersRead(t *testing.T) {
 	t.Run("get then send", testUserGetAndSend)
 	t.Run("encoded account", testUserEncodedID)
 	t.Run("list", testUserList)
-	t.Run("list simple", testUserListSimple)
+	t.Run("list simple", testUserListSummaries)
 	t.Run("empty department", testEmptyDepartment)
 	t.Run("unknown account", testUnknownUser)
 	t.Run("unexpected account", func(t *testing.T) {
@@ -65,11 +65,11 @@ func checkUserQuery(t *testing.T, r *http.Request, path, key, value, token strin
 func checkUserDetail(t *testing.T, u *youdu.User) {
 	t.Helper()
 	require.NotNil(t, u)
-	assert.True(t, u.UserID == account && u.Name == "测试" && u.Gender == 1)
+	assert.True(t, u.ID == account && u.Name == "测试" && u.Gender == 1)
 	assert.True(t, u.Mobile == "0123" && u.Phone == "0001" && u.Email == "member@example.org")
-	assert.Equal(t, []int{7, 9}, u.Dept)
-	require.Len(t, u.DeptDetail, 2)
-	first, second := u.DeptDetail[0], u.DeptDetail[1]
+	assert.Equal(t, []int{7, 9}, u.DeptIDs)
+	require.Len(t, u.Positions, 2)
+	first, second := u.Positions[0], u.Positions[1]
 	assert.True(t, first.DeptID == 7 && first.Position == "研发" && first.Weight == 3 && first.SortID == 4)
 	assert.True(t, second.DeptID == 9 && second.Position == "测试" && second.Weight == 4 && second.SortID == 2)
 }
@@ -103,7 +103,7 @@ func testUserGetAndSend(t *testing.T) {
 	u, err := client.Users.Get(t.Context(), account, youdu.WithRequestHeader(userHeader, "profile"))
 	require.NoError(t, err)
 	checkUserDetail(t, u)
-	require.NoError(t, client.Messages.Send(t.Context(), youdu.ToUser(u.UserID), youdu.Text(greeting)))
+	require.NoError(t, client.Messages.Send(t.Context(), youdu.ToUser(u.ID), youdu.Text(greeting)))
 	assert.EqualValues(t, 1, fetches.Load())
 	assert.EqualValues(t, 1, gets.Load())
 	assert.EqualValues(t, 1, sends.Load())
@@ -120,7 +120,7 @@ func testUserEncodedID(t *testing.T) {
 	user, err := c.Users.Get(t.Context(), id)
 	require.NoError(t, err)
 	require.NotNil(t, user)
-	assert.True(t, user.UserID == id)
+	assert.True(t, user.ID == id)
 	assert.EqualValues(t, 1, provider.lookups.Load())
 }
 
@@ -161,18 +161,18 @@ func testUserList(t *testing.T) {
 	require.NoError(t, err)
 	requireMemberPair(t, users)
 	checkUserDetail(t, users[0])
-	assert.True(t, users[1].UserID == "00002" && users[1].Gender == 0 && users[1].Name == "")
+	assert.True(t, users[1].ID == "00002" && users[1].Gender == 0 && users[1].Name == "")
 }
 
-func testUserListSimple(t *testing.T) {
+func testUserListSummaries(t *testing.T) {
 	c := memberClient(t, userSimplePath, userBrief)
-	users, err := c.Users.ListSimple(t.Context(), 7, youdu.WithRequestHeader(userHeader, "members"))
+	users, err := c.Users.ListSummaries(t.Context(), 7, youdu.WithRequestHeader(userHeader, "members"))
 	require.NoError(t, err)
 	requireMemberPair(t, users)
 	first := users[0]
-	assert.True(t, first.UserID == account && first.Name == "测试" && first.Gender == 1)
-	assert.Equal(t, []int{7, 9}, first.Dept)
-	assert.True(t, users[1].UserID == "00002")
+	assert.True(t, first.ID == account && first.Name == "测试" && first.Gender == 1)
+	assert.Equal(t, []int{7, 9}, first.DeptIDs)
+	assert.True(t, users[1].ID == "00002")
 }
 
 func testEmptyDepartment(t *testing.T) {
@@ -191,7 +191,7 @@ func testEmptyDepartment(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, users)
 	assert.Empty(t, users)
-	simple, err := c.Users.ListSimple(t.Context(), 0)
+	simple, err := c.Users.ListSummaries(t.Context(), 0)
 	require.NoError(t, err)
 	assert.NotNil(t, simple)
 	assert.Empty(t, simple)
@@ -228,7 +228,7 @@ func testInvalidUserQuery(t *testing.T) {
 	users, err := c.Users.List(t.Context(), -1)
 	require.Error(t, err)
 	assert.Nil(t, users)
-	simple, err := c.Users.ListSimple(t.Context(), -1)
+	simple, err := c.Users.ListSummaries(t.Context(), -1)
 	require.Error(t, err)
 	assert.Nil(t, simple)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -261,7 +261,7 @@ func testInvalidUserResponse(t *testing.T) {
 			users, err := c.Users.List(t.Context(), 7)
 			require.Error(t, err)
 			assert.Nil(t, users)
-			simple, err := c.Users.ListSimple(t.Context(), 7)
+			simple, err := c.Users.ListSummaries(t.Context(), 7)
 			require.Error(t, err)
 			assert.Nil(t, simple)
 		})

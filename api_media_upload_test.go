@@ -42,11 +42,12 @@ func TestMediaUpload(t *testing.T) {
 		}
 	})
 	t.Run("multipart", testMediaMultipart)
+	t.Run("upload then send", testUploadSessionFile)
 	t.Run("size override", testUploadSizeOverride)
 	t.Run("limits", testMediaLimits)
 	t.Run("validation", testMediaValidation)
 	t.Run("no replay", testMediaUploadFailures)
-	t.Run("search", testMediaSearch)
+	t.Run("info", testMediaInfo)
 	t.Run("invalid result", testMediaInvalidResult)
 }
 
@@ -105,11 +106,43 @@ func testMediaMultipart(t *testing.T) {
 				result, err := client.Media.Upload(t.Context(), req, youdu.WithRequestHeader("X-Request-ID", "upload-1"))
 				require.NoError(t, err)
 				require.NotNil(t, result)
-				assert.True(t, result.ID == mediaID)
+				assert.Equal(t, &youdu.MediaInfo{ID: mediaID, Name: mediaName, Size: int64(len(data))}, result)
 				assert.False(t, src.closed)
 				assert.EqualValues(t, 1, uploads.Load())
 			})
 		}
+	}
+}
+
+func testUploadSessionFile(t *testing.T) {
+	for _, content := range []string{"", "会议记录"} {
+		t.Run(fmt.Sprintf("%d bytes", len(content)), func(t *testing.T) {
+			var calls atomic.Int32
+			reply := sessionResult(t, mediaResult)
+			client := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch calls.Add(1) {
+				case 1:
+					assert.Equal(t, mediaUploadPath, r.URL.Path)
+					checkMediaParts(t, r, mediaFileField, []byte(content))
+					_, _ = io.WriteString(w, reply)
+				case 2:
+					assert.Equal(t, sessionSendPath, r.URL.Path)
+					checkEncryptedPost(t, r, map[string]any{
+						"sender": sessionSender, "receiver": account, msgTypeField: mediaFileField,
+						mediaFileField: map[string]any{"media_id": mediaID, "name": mediaName, "size": len(content)},
+					})
+					_, _ = io.WriteString(w, messageOK)
+				default:
+					t.Errorf("unexpected extra request to %s", r.URL.Path)
+				}
+			}), youdu.WithTokenProvider(&messageProvider{}))
+			media, err := client.Media.Upload(t.Context(), youdu.FileUpload(mediaName, strings.NewReader(content)))
+			require.NoError(t, err)
+			require.NotNil(t, media)
+			err = client.Sessions.Send(t.Context(), sessionSender, youdu.Direct(account), media.SessionFile())
+			require.NoError(t, err)
+			assert.EqualValues(t, 2, calls.Load())
+		})
 	}
 }
 
@@ -276,7 +309,7 @@ func testMediaUploadFailures(t *testing.T) {
 	}
 }
 
-func testMediaSearch(t *testing.T) {
+func testMediaInfo(t *testing.T) {
 	var count atomic.Int32
 	reply := sessionResult(t, `{"name":"文件.pdf","size":9007199254740993}`)
 	client := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -293,14 +326,15 @@ func testMediaSearch(t *testing.T) {
 		_, _ = io.WriteString(w, reply)
 	}), youdu.WithTokenProvider(&messageProvider{}), youdu.WithFileLimit(mediaLimit))
 	for _, invalid := range []string{" ", "\xff"} {
-		result, err := client.Media.Search(t.Context(), invalid)
+		result, err := client.Media.Info(t.Context(), invalid)
 		require.Error(t, err)
 		assert.Nil(t, result)
 	}
 	assert.Zero(t, count.Load())
-	info, err := client.Media.Search(t.Context(), mediaID, youdu.WithUserAgent("media-agent"))
+	info, err := client.Media.Info(t.Context(), mediaID, youdu.WithUserAgent("media-agent"))
 	require.NoError(t, err)
 	require.NotNil(t, info)
+	assert.Equal(t, mediaID, info.ID)
 	assert.True(t, info.Name == "文件.pdf")
 	assert.Equal(t, int64(9007199254740993), info.Size)
 	assert.EqualValues(t, 2, count.Load())
@@ -330,7 +364,7 @@ func testMediaInvalidResult(t *testing.T) {
 				require.Error(t, err)
 				assert.Nil(t, out)
 			} else {
-				out, err := client.Media.Search(t.Context(), mediaID)
+				out, err := client.Media.Info(t.Context(), mediaID)
 				require.Error(t, err)
 				assert.Nil(t, out)
 			}

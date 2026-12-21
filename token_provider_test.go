@@ -394,7 +394,7 @@ func testTokenRetry(t *testing.T) {
 			switch tc.name {
 			case "expired", "invalid":
 				require.NoError(t, err)
-				assert.Equal(t, "alice", user.UserID)
+				assert.Equal(t, "alice", user.ID)
 			case "expired then HTTP":
 				var apiErr *Error
 				require.ErrorAs(t, err, &apiErr)
@@ -485,7 +485,7 @@ func testTokenStandard(t *testing.T) {
 	defer server.Close()
 	c := tokenClient(t, server.URL)
 	opts := 0
-	out, err := c.Media.Search(t.Context(), "example",
+	out, err := c.Media.Info(t.Context(), "example",
 		WithUserAgent("one-shot"), RequestOptionFunc(func(*http.Request) error { opts++; return nil }))
 	require.NoError(t, err)
 	require.NotNil(t, out)
@@ -612,7 +612,7 @@ func testTokenRecheck(t *testing.T) {
 	}))
 	user, err := c.Users.Get(t.Context(), "alice")
 	require.NoError(t, err)
-	assert.Equal(t, "alice", user.UserID)
+	assert.Equal(t, "alice", user.ID)
 	assert.EqualValues(t, 2, attempts.Load())
 	assert.EqualValues(t, 2, fetches.Load())
 }

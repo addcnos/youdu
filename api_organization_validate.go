@@ -29,10 +29,10 @@ func (req ReplaceAllRequest) validate() error {
 		if err := u.validate(parents); err != nil {
 			return err
 		}
-		if accounts[u.UserID] {
+		if accounts[u.ID] {
 			return errors.New("youdu: duplicate user ID in snapshot")
 		}
-		accounts[u.UserID] = true
+		accounts[u.ID] = true
 		if u.Mobile != "" {
 			if mobiles[u.Mobile] {
 				return errors.New("youdu: duplicate mobile in snapshot")
@@ -116,7 +116,7 @@ func validateDepartmentTree(parents map[int]int) error {
 
 func (u *UserSnapshot) validate(parents map[int]int) error {
 	fields := UpdateUserRequest{
-		UserID: u.UserID, Name: &u.Name, Gender: &u.Gender, Mobile: &u.Mobile, Phone: &u.Phone, Email: &u.Email, Dept: u.Dept,
+		ID: u.ID, Name: &u.Name, Gender: &u.Gender, Mobile: &u.Mobile, Phone: &u.Phone, Email: &u.Email, DeptIDs: u.DeptIDs,
 	}
 	if err := fields.validate(); err != nil {
 		return err
@@ -127,19 +127,19 @@ func (u *UserSnapshot) validate(parents map[int]int) error {
 	if u.PasswordHash != "" && !validDirectoryKey(u.PasswordHash) {
 		return errors.New("youdu: invalid password hash")
 	}
-	if len(u.Dept) == 0 {
+	if len(u.DeptIDs) == 0 {
 		return errors.New("youdu: missing department list")
 	}
-	for i, id := range u.Dept {
+	for i, id := range u.DeptIDs {
 		if _, ok := parents[id]; !ok && id != 0 && len(parents) > 0 {
 			return errors.New("youdu: unknown department in snapshot")
 		}
-		if slices.Contains(u.Dept[:i], id) {
+		if slices.Contains(u.DeptIDs[:i], id) {
 			return errors.New("youdu: duplicate user department in snapshot")
 		}
 	}
-	for _, detail := range u.DeptDetail {
-		if !slices.Contains(u.Dept, detail.DeptID) || !utf8.ValidString(detail.Position) {
+	for _, detail := range u.Positions {
+		if !slices.Contains(u.DeptIDs, detail.DeptID) || !utf8.ValidString(detail.Position) {
 			return errors.New("youdu: invalid position in snapshot")
 		}
 	}

@@ -6,6 +6,10 @@
 
 ### 上传素材文件
 
+`Upload`、`Info` 和 `Download` 均返回 `*youdu.MediaInfo`，包含 `ID`、`Name` 和 `Size`。
+上传时，`ID` 来自服务端，`Name` 为传入的文件名，`Size` 为 SDK 实际读取的明文字节数。
+查询或下载时，`ID` 为请求中的素材 ID，文件名和大小来自服务端。
+
 下面将 `io.Reader` 中的图片上传，再用返回的 ID 发送应用消息。
 
 ```go
@@ -46,12 +50,11 @@ return client.Messages.Send(ctx, youdu.ToUser("10001"), youdu.File(uploaded.ID))
 使用已有素材 ID 查询名称和大小。查询无需读取文件内容，返回的 `Size` 是 `int64` 字节数，不受传输上限影响。
 
 ```go
-info, err := client.Media.Search(ctx, mediaID)
+info, err := client.Media.Info(ctx, mediaID)
 if err != nil {
     return err
 }
-file := youdu.SessionFile(mediaID, info.Name, info.Size)
-return client.Sessions.Send(ctx, "10001", youdu.Direct("10002"), file)
+return client.Sessions.Send(ctx, "10001", youdu.Direct("10002"), info.SessionFile())
 ```
 
 ### 下载素材文件
@@ -84,8 +87,8 @@ SDK 会在写入前解密并验证文件名、文件大小和正文。目标从�
 | 旧接口 | v3 |
 | --- | --- |
 | `Client.UploadMedia` | 按旧的 `FileType` 选择上表中的构造函数，传入 `FileName` 和 `File`，再调用 `client.Media.Upload(ctx, req)` |
-| `UploadMediaResponse.MediaID` | `MediaUploadResult.ID` |
-| `Client.SearchMedia`、`SearchMediaRequest` | `client.Media.Search(ctx, mediaID)` |
+| `UploadMediaResponse.MediaID` | `MediaInfo.ID` |
+| `Client.SearchMedia`、`SearchMediaRequest` | `client.Media.Info(ctx, mediaID)` |
 | `SearchMediaResponse` | `*youdu.MediaInfo` |
 | `Client.GetMedia`、`GetMediaRequest` | `client.Media.Download(ctx, mediaID, dst)` |
 | `GetMediaResponse` | `*youdu.MediaInfo`，文件正文写入调用方提供的 `dst` |

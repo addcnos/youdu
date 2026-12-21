@@ -46,7 +46,7 @@ func sendGreeting(ctx context.Context, baseURL string, buin int, appID, aesKey, 
 	if err != nil {
 		return err
 	}
-	return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+	return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 }
 ```
 
@@ -63,14 +63,12 @@ a deadline for each call.
 ### Client options
 
 The default client shares a connection pool and retries a safe query at most
-once. To disable retries, supply a policy that returns false.
+once. To disable SDK retries, use `WithoutRetries()`.
 
 ```go
 client, err := youdu.NewClient(baseURL, buin, appID, aesKey,
     youdu.WithUserAgent("my-service/1.0"),
-    youdu.WithRetryPolicy(func(op string, attempt, status int, err error) bool {
-        return false
-    }),
+    youdu.WithoutRetries(),
 )
 if err != nil {
     return err
@@ -90,30 +88,30 @@ user, err := client.Users.Get(ctx, "10001", youdu.WithRequestHeader("X-Request-I
 if err != nil {
     return err
 }
-return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 ```
 
 Use `client.Users.List(ctx, deptID)` for full profiles (`[]*youdu.User`) or
-`client.Users.ListSimple(ctx, deptID)` for summaries (`[]*youdu.UserSummary`).
+`client.Users.ListSummaries(ctx, deptID)` for summaries (`[]*youdu.UserSummary`).
 Both preserve server order. See the [directory guide](docs/enterprise_contacts/users.md)
 and [runnable example](example_user_test.go).
 
 Use `client.Users.Create` to add an account. With `client.Users.Update`,
-nil fields stay unchanged. For example, `youdu.UpdateUserRequest{UserID: "10001", Name: new("")}`
+nil fields stay unchanged. For example, `youdu.UpdateUserRequest{ID: "10001", Name: new("")}`
 clears just the name. Use `UpdatePosition` for department roles and
-`UpdateExtension` for the password change requirement.
+`SetPasswordChangeRequired(ctx, id, true)` to require a password change at the next sign-in.
 
-Read activation status with `client.Users.EnableState(ctx, id)` and change it with
-`SetEnableState`. `Delete` removes one account. `BatchDelete` accepts up to 200 accounts
+Read activation status with `client.Users.State(ctx, id)` and change it with
+`SetState`. `Delete` removes one account. `BatchDelete` accepts up to 200 accounts
 in one request. The default client never retries these writes.
 
 Use `Quit`, `Restore` and `SearchQuit` for departures and reinstatements.
 Check `result.HasData()` before reading `result.Data`. A successful status alone
 does not tell you how many people left.
 
-Use `SetAvatar` to upload an `UploadFile` and `Avatar` to download into an
-`io.Writer`. Choose `youdu.AvatarLarge` or `youdu.AvatarSmall`. Both operations
-respect `WithFileLimit` and leave streams open.
+Use `client.Users.SetAvatar(ctx, id, youdu.AvatarUpload(src))` to upload an avatar
+and `Avatar` to download into an `io.Writer`. Choose `youdu.AvatarLarge` or
+`youdu.AvatarSmall`. Both operations respect `WithFileLimit` and leave streams open.
 
 ### Manage the enterprise directory
 
@@ -122,7 +120,7 @@ Use `client.Departments.List(ctx, 0)` for the root and its immediate children.
 See the [department guide](docs/enterprise_contacts/departments.md).
 
 `client.Departments.Create` returns the department ID. Use `Update` for partial
-changes, `Sort` to place a department after a sibling and `Delete` to remove an
+changes, `MoveAfter` to place a department after a sibling and `Delete` to remove an
 empty department. The SDK does not replay these writes.
 
 Use `client.Groups.List(ctx)` for all directory groups or `ListByUser` to filter
@@ -163,8 +161,8 @@ Use the same method with `youdu.Image(mediaID)`, `youdu.File(mediaID)`,
 Images and files require an existing media ID. News and external link messages
 each accept one to five items.
 
-For notifications, use `youdu.System(notice)`, `youdu.SMS(from, content)`
-or `youdu.Mail(notice)`. Create separate clients with the credentials for
+For notifications, use `youdu.System{...}`, `youdu.IncomingSMS(from, content)`
+or `youdu.Mail{...}`. Create separate clients with the credentials for
 system messages and enterprise mail. SMS forwards replies received by a
 gateway. Mail accepts Youdu users or up to 1,000 mailbox accounts via
 `youdu.ToEmails(addresses...)`.
@@ -232,9 +230,12 @@ return client.Messages.Send(ctx, youdu.ToUser("10001"), youdu.File(uploaded.ID))
 
 By default, uploads read to EOF. If you know the remaining byte count, use
 `youdu.FileUpload("report.pdf", src).WithSize(size)` to have the SDK verify it.
-The caller retains ownership of the reader.
+The caller retains ownership of the reader. Upload returns a `*youdu.MediaInfo`
+with the assigned ID, the submitted name and the actual byte count. For
+a session file, pass `uploaded.SessionFile()` to `client.Sessions.Send`
+without making a second request for metadata.
 
-Use `client.Media.Search(ctx, mediaID)` to get a file's name and size, or
+Use `client.Media.Info(ctx, mediaID)` to get a file's name and size, or
 `client.Media.Download(ctx, mediaID, dst)` to write the verified contents
 to an `io.Writer` and return the same metadata. The caller closes the writer.
 The default plaintext limit is 32 MiB per file. See the
@@ -294,6 +295,8 @@ matches. This protects a fresh token from a late response.
   A safe query can fetch a replacement and retry within the same one-retry
   limit as HTTP and transport failures. Writes return the error immediately.
   The next authenticated call obtains a new token.
+- `WithoutRetries()` disables SDK retries. When combined with `WithRetryPolicy`,
+  the last option wins.
 - `WithRetryPolicy` replaces the decision for eligible failures. The policy gets
   the API path (e.g. `/cgi/user/get`), the completed attempt number (1),
   the HTTP status (0 for transport errors), and an error. The error is nil

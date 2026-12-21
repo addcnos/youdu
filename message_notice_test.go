@@ -54,13 +54,13 @@ func checkNotice(t *testing.T, to youdu.Recipient, body youdu.AppMessage, expect
 }
 
 func testSystemNotice(t *testing.T) {
-	t.Run("snapshot of pointer parts", func(t *testing.T) {
-		text, link := youdu.Text(greeting), youdu.Link("详情", portalURL).WithSSO()
-		seconds := 5
-		body := youdu.System(youdu.SystemNotice{
+	t.Run("pointer parts at send time", func(t *testing.T) {
+		text, link := youdu.Text("原始内容"), youdu.Link("详情", "https://other.example.org").WithSSO()
+		seconds := 0
+		body := youdu.System{
 			Title: noticeTitle, PopDuration: &seconds, Parts: []youdu.SystemPart{&text, &link},
-		})
-		text.Content, link.URL, seconds = "其他通知", "https://other.example.org", 0
+		}
+		text.Content, link.URL, seconds = greeting, portalURL, 5
 		checkNotice(t, youdu.ToUser(account), body, `{
 			"toUser":"10001","msgType":"sysMsg",
 			"sysMsg":{"title":"维护通知","popDuration":5,"msg":[
@@ -71,12 +71,12 @@ func testSystemNotice(t *testing.T) {
 	})
 	t.Run("targeted parts", func(t *testing.T) {
 		parts := []youdu.SystemPart{
-			youdu.Text("今晚升级"),
+			youdu.Text("原始内容"),
 			youdu.Link("详情", portalURL).WithSSO(),
 			youdu.Text("谢谢"),
 		}
-		body := youdu.System(youdu.SystemNotice{Title: noticeTitle, PopDuration: new(6), Parts: parts})
-		parts[0] = nil
+		body := youdu.System{Title: noticeTitle, PopDuration: new(6), Parts: parts}
+		parts[0] = youdu.Text("今晚升级")
 		checkNotice(t, youdu.ToUser(account).WithDepartments(3, 7), &body, `{
 			"toUser":"10001","toDept":"3|7","msgType":"sysMsg",
 			"sysMsg":{"title":"维护通知","popDuration":6,"msg":[
@@ -87,9 +87,9 @@ func testSystemNotice(t *testing.T) {
 		}`)
 	})
 	t.Run("all including offline", func(t *testing.T) {
-		body := youdu.System(youdu.SystemNotice{
+		body := youdu.System{
 			Title: noticeTitle, PopDuration: new(0), Parts: []youdu.SystemPart{youdu.Text(greeting)},
-		})
+		}
 		checkNotice(t, youdu.ToAll(), body, `{
 			"toAll":{"onliyOnline":false},"msgType":"sysMsg",
 			"sysMsg":{"title":"维护通知","popDuration":0,"msg":[{"text":{"content":"你好"}}]}
@@ -97,9 +97,9 @@ func testSystemNotice(t *testing.T) {
 	})
 	t.Run("online only", func(t *testing.T) {
 		link := youdu.Link("详情", portalURL)
-		body := youdu.System(youdu.SystemNotice{
+		body := youdu.System{
 			Title: noticeTitle, OnlyOnline: true, Parts: []youdu.SystemPart{&link},
-		})
+		}
 		checkNotice(t, youdu.ToAll(), body, `{
 			"toAll":{"onliyOnline":true},"msgType":"sysMsg",
 			"sysMsg":{"title":"维护通知","msg":[
@@ -110,7 +110,7 @@ func testSystemNotice(t *testing.T) {
 	t.Run("maximum title", func(t *testing.T) {
 		title := strings.Repeat("测", 64)
 		text := youdu.Text(greeting)
-		body := youdu.System(youdu.SystemNotice{Title: title, PopDuration: new(-1), Parts: []youdu.SystemPart{&text}})
+		body := youdu.System{Title: title, PopDuration: new(-1), Parts: []youdu.SystemPart{&text}}
 		checkNotice(t, youdu.ToDepartments(8), body, `{
 			"toDept":"8","msgType":"sysMsg",
 			"sysMsg":{"title":"`+title+`","popDuration":-1,"msg":[{"text":{"content":"你好"}}]}
@@ -119,7 +119,7 @@ func testSystemNotice(t *testing.T) {
 }
 
 func testSMSReply(t *testing.T) {
-	sms := youdu.SMS(smsFrom, " 已收到 👋\n")
+	sms := youdu.IncomingSMS(smsFrom, " 已收到 👋\n")
 	checkNotice(t, youdu.ToUsers("a", "b").WithDepartments(2), sms, `{
 		"toUser":"a|b","toDept":"2","msgType":"sms","sms":{"from":"+15550100000","content":" 已收到 👋\n"}
 	}`)
@@ -130,10 +130,10 @@ func testSMSReply(t *testing.T) {
 
 func testMailNotice(t *testing.T) {
 	t.Run("new to mailboxes", func(t *testing.T) {
-		body := youdu.Mail(youdu.MailNotice{
+		body := youdu.Mail{
 			Action: youdu.MailNew, Subject: "周报", FromEmail: "ops@example.org",
 			SentAt: time.Unix(4294967297, 0), Link: portalURL,
-		})
+		}
 		checkNotice(t, youdu.ToEmails(mailbox, "b@example.org"), &body, `{
 			"toEmail":"user@example.org|b@example.org","msgType":"mail",
 			"mail":{"action":"new","subject":"周报","fromEmail":"ops@example.org",
@@ -141,25 +141,25 @@ func testMailNotice(t *testing.T) {
 		}`)
 	})
 	t.Run("account takes priority", func(t *testing.T) {
-		body := youdu.Mail(youdu.MailNotice{FromUser: "ops", FromEmail: "other@example.org"})
+		body := youdu.Mail{FromUser: "ops", FromEmail: "other@example.org"}
 		checkNotice(t, youdu.ToUsers("a", "b"), body, `{
 			"toUser":"a|b","msgType":"mail","mail":{"action":"new","fromUser":"ops"}
 		}`)
 	})
 	t.Run("explicit Unix epoch", func(t *testing.T) {
-		body := youdu.Mail(youdu.MailNotice{SentAt: time.Unix(0, 0)})
+		body := youdu.Mail{SentAt: time.Unix(0, 0)}
 		checkNotice(t, youdu.ToUser(account), body, `{
 			"toUser":"10001","msgType":"mail","mail":{"action":"new","time":0}
 		}`)
 	})
 	t.Run("clear unread", func(t *testing.T) {
-		body := youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, UnreadCount: 0})
+		body := youdu.Mail{Action: youdu.MailUnread, UnreadCount: 0}
 		checkNotice(t, youdu.ToEmails(mailbox), body, `{
 			"toEmail":"user@example.org","msgType":"mail","mail":{"action":"unread","unreadCount":0}
 		}`)
 	})
 	t.Run("update unread", func(t *testing.T) {
-		body := youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, UnreadCount: 5})
+		body := youdu.Mail{Action: youdu.MailUnread, UnreadCount: 5}
 		checkNotice(t, youdu.ToUser(account), body, `{
 			"toUser":"10001","msgType":"mail","mail":{"action":"unread","unreadCount":5}
 		}`)
@@ -172,7 +172,7 @@ func testMailNotice(t *testing.T) {
 		to := youdu.ToEmails(emails...)
 		expected := strings.Join(emails, "|")
 		emails[0] = ""
-		checkNotice(t, to, youdu.Mail(youdu.MailNotice{Action: youdu.MailNew}), `{
+		checkNotice(t, to, youdu.Mail{Action: youdu.MailNew}, `{
 			"toEmail":"`+expected+`","msgType":"mail","mail":{"action":"new"}
 		}`)
 	})
@@ -186,10 +186,10 @@ func testInvalidNotices(t *testing.T) {
 		_, _ = io.WriteString(w, messageOK)
 	}), youdu.WithTokenProvider(provider))
 	user, email := youdu.ToUser(account), youdu.ToEmails(mailbox)
-	mail := youdu.Mail(youdu.MailNotice{Action: youdu.MailNew})
+	mail := youdu.Mail{Action: youdu.MailNew}
 	parts := []youdu.SystemPart{youdu.Text(greeting)}
-	system := func(items ...youdu.SystemPart) youdu.SystemContent {
-		return youdu.System(youdu.SystemNotice{Title: noticeTitle, Parts: items})
+	system := func(items ...youdu.SystemPart) youdu.System {
+		return youdu.System{Title: noticeTitle, Parts: items}
 	}
 	emails := make([]string, 1001)
 	for i := range emails {
@@ -200,29 +200,29 @@ func testInvalidNotices(t *testing.T) {
 		to   youdu.Recipient
 		body youdu.AppMessage
 	}{
-		{"no title", user, youdu.System(youdu.SystemNotice{Parts: parts})},
-		{"long title", user, youdu.System(youdu.SystemNotice{Title: strings.Repeat("测", 65), Parts: parts})},
-		{"online targeted", user, youdu.System(youdu.SystemNotice{Title: noticeTitle, OnlyOnline: true, Parts: parts})},
+		{"no title", user, youdu.System{Parts: parts}},
+		{"long title", user, youdu.System{Title: strings.Repeat("测", 65), Parts: parts}},
+		{"online targeted", user, youdu.System{Title: noticeTitle, OnlyOnline: true, Parts: parts}},
 		{"no parts", user, system()},
 		{"nil part", user, system(youdu.Text(greeting), nil)},
 		{"nil text", user, system((*youdu.TextContent)(nil))},
 		{"nil link", user, system((*youdu.LinkContent)(nil))},
 		{"blank text", user, system(youdu.Text(" \t"))},
 		{"invalid link", user, system(youdu.Text(greeting), youdu.Link("详情", ""))},
-		{"blank SMS source", user, youdu.SMS(" ", greeting)},
-		{"empty SMS reply", user, youdu.SMS(smsFrom, "")},
-		{"invalid SMS encoding", user, youdu.SMS(smsFrom, "\xff")},
-		{"unknown action", user, youdu.Mail(youdu.MailNotice{Action: "other"})},
-		{"negative unread", user, youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, UnreadCount: -1})},
-		{"new with count", user, youdu.Mail(youdu.MailNotice{Action: youdu.MailNew, UnreadCount: 3})},
-		{"missing unread action", user, youdu.Mail(youdu.MailNotice{UnreadCount: 1})},
-		{"unread with subject", user, youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, Subject: "周报"})},
-		{"unread with sender", user, youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, FromUser: account})},
-		{"unread with link", user, youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, Link: portalURL})},
-		{"bad subject", user, youdu.Mail(youdu.MailNotice{Subject: "\xff"})},
-		{"bad link", user, youdu.Mail(youdu.MailNotice{Link: "\xff"})},
-		{"bad sender", user, youdu.Mail(youdu.MailNotice{FromUser: " "})},
-		{"bad sender email", user, youdu.Mail(youdu.MailNotice{FromEmail: "a|b"})},
+		{"blank SMS source", user, youdu.IncomingSMS(" ", greeting)},
+		{"empty SMS reply", user, youdu.IncomingSMS(smsFrom, "")},
+		{"invalid SMS encoding", user, youdu.IncomingSMS(smsFrom, "\xff")},
+		{"unknown action", user, youdu.Mail{Action: "other"}},
+		{"negative unread", user, youdu.Mail{Action: youdu.MailUnread, UnreadCount: -1}},
+		{"new with count", user, youdu.Mail{Action: youdu.MailNew, UnreadCount: 3}},
+		{"missing unread action", user, youdu.Mail{UnreadCount: 1}},
+		{"unread with subject", user, youdu.Mail{Action: youdu.MailUnread, Subject: "周报"}},
+		{"unread with sender", user, youdu.Mail{Action: youdu.MailUnread, FromUser: account}},
+		{"unread with link", user, youdu.Mail{Action: youdu.MailUnread, Link: portalURL}},
+		{"bad subject", user, youdu.Mail{Subject: "\xff"}},
+		{"bad link", user, youdu.Mail{Link: "\xff"}},
+		{"bad sender", user, youdu.Mail{FromUser: " "}},
+		{"bad sender email", user, youdu.Mail{FromEmail: "a|b"}},
 		{"mail to department", youdu.ToDepartments(1), mail},
 		{"mail to mixed departments", user.WithDepartments(1), mail},
 		{"mail to all", youdu.ToAll(), mail},
@@ -235,10 +235,10 @@ func testInvalidNotices(t *testing.T) {
 		{"text to mailbox", email, youdu.Text(greeting)},
 		{"image to mailbox", email, youdu.Image("image")},
 		{"system to mailbox", email, system(parts...)},
-		{"SMS to mailbox", email, youdu.SMS(smsFrom, greeting)},
-		{"nil system", user, (*youdu.SystemContent)(nil)},
+		{"SMS to mailbox", email, youdu.IncomingSMS(smsFrom, greeting)},
+		{"nil system", user, (*youdu.System)(nil)},
 		{"nil SMS", user, (*youdu.SMSContent)(nil)},
-		{"nil mail", user, (*youdu.MailContent)(nil)},
+		{"nil mail", user, (*youdu.Mail)(nil)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Error(t, client.Messages.Send(t.Context(), tc.to, tc.body))
@@ -255,7 +255,7 @@ func testNoticeFailure(t *testing.T) {
 		sends.Add(1)
 		_, _ = io.WriteString(w, `{"errcode":100002,"errmsg":"expired"}`)
 	}), youdu.WithTokenProvider(provider), youdu.WithRetryPolicy(func(string, int, int, error) bool { return true }))
-	body := youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread})
+	body := youdu.Mail{Action: youdu.MailUnread}
 	err := client.Messages.Send(t.Context(), youdu.ToEmails(mailbox), body)
 	var apiErr *youdu.Error
 	require.ErrorAs(t, err, &apiErr)

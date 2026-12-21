@@ -81,7 +81,7 @@ return client.Departments.Delete(ctx, 1000)
 服务端 2023.3.1 起支持把部门移到指定部门之后。第二个 ID 为 `0` 时移到首位。下例将部门 1000 放到 1001 之后。
 
 ```go
-return client.Departments.Sort(ctx, 1000, 1001)
+return client.Departments.MoveAfter(ctx, 1000, 1001)
 ```
 
 旧方法 `CreateDept`、`UpdateDept` 和 `DeleteDept` 迁移至 `client.Departments`。创建直接返回部门 ID 和错误，更新、删除及排序只返回错误。

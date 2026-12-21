@@ -54,16 +54,16 @@ type DepartmentSnapshot struct {
 // PasswordHash is the server's precomputed passwd value, never plaintext.
 type UserSnapshot struct {
 	sensitiveFields
-	UserID       string       `json:"userId"`
-	Name         string       `json:"name"`
-	Gender       int          `json:"gender"` // 0 for male, 1 for female.
-	Mobile       string       `json:"mobile,omitempty"`
-	Phone        string       `json:"phone,omitempty"`
-	Email        string       `json:"email,omitempty"`
-	Dept         []int        `json:"dept"` // One to 20 department IDs.
-	DeptDetail   []DeptDetail `json:"deptDetail,omitempty"`
-	AuthType     *AuthType    `json:"authType,omitempty"`
-	PasswordHash string       `json:"passwd,omitempty"`
+	ID           string         `json:"userId"`
+	Name         string         `json:"name"`
+	Gender       int            `json:"gender"` // 0 for male, 1 for female.
+	Mobile       string         `json:"mobile,omitempty"`
+	Phone        string         `json:"phone,omitempty"`
+	Email        string         `json:"email,omitempty"`
+	DeptIDs      []int          `json:"dept"` // One to 20 department IDs.
+	Positions    []DeptPosition `json:"deptDetail,omitempty"`
+	AuthType     *AuthType      `json:"authType,omitempty"`
+	PasswordHash string         `json:"passwd,omitempty"`
 }
 
 // OrganizationCallback configures the optional completion notification.

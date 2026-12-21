@@ -20,7 +20,7 @@ func sendGreeting(ctx context.Context, baseURL string, buin int, appID, aesKey, 
 	if err != nil {
 		return err
 	}
-	return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+	return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 }
 
 func TestMigrationExample(t *testing.T) {

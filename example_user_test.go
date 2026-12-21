@@ -22,7 +22,7 @@ func ExampleUserService_Get() {
 		panic(err)
 	}
 
-	if err := client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好")); err != nil {
+	if err := client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好")); err != nil {
 		panic(err)
 	}
 	fmt.Println("sent")

@@ -9,34 +9,34 @@ import (
 	"github.com/addcnos/youdu/v3/internal/protocol"
 )
 
-func (s *userService) EnableState(ctx context.Context, id string, opts ...RequestOption) (EnableState, error) {
+func (s *userService) State(ctx context.Context, id string, opts ...RequestOption) (UserState, error) {
 	if !validUserID(id) {
 		return 0, errors.New("youdu: invalid user ID")
 	}
 	op := operation{method: http.MethodGet, path: "/cgi/user/enable/state", accessToken: true, replayable: true}
-	var state *EnableState
+	var state *UserState
 	result := protocol.Fields{"enableState": &state}
 	if err := s.client.do(ctx, op, url.Values{userIDParam: {id}}, &result, opts...); err != nil {
 		return 0, err
 	}
 	if state == nil || !state.valid() {
-		return 0, errors.New("youdu: missing or invalid enable state")
+		return 0, errors.New("youdu: missing or invalid user state")
 	}
 	return *state, nil
 }
 
-func (s *userService) SetEnableState(
-	ctx context.Context, ids []string, state EnableState, opts ...RequestOption,
+func (s *userService) SetState(
+	ctx context.Context, ids []string, state UserState, opts ...RequestOption,
 ) error {
 	if !state.valid() {
-		return errors.New("youdu: invalid enable state")
+		return errors.New("youdu: invalid user state")
 	}
 	if err := validateUserIDs(ids); err != nil {
 		return err
 	}
 	req := struct {
-		IDs   []string    `json:"userIdList"`
-		State EnableState `json:"enableState"`
+		IDs   []string  `json:"userIdList"`
+		State UserState `json:"enableState"`
 	}{ids, state}
 	return s.write(ctx, "/cgi/user/enable/stateupdate", req, opts...)
 }

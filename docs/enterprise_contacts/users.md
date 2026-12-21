@@ -15,7 +15,7 @@ user, err := client.Users.Get(ctx, "10001",
 if err != nil {
     return err
 }
-return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 ```
 
 这里的请求头只用于查询，不会传给取令牌或发送消息的请求。见[可离线运行的示例](../../example_user_test.go)。
@@ -24,7 +24,7 @@ return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好")
 
 ### 获取部门用户详细信息
 
-需要联系方式或职务时用 `List`，返回 `[]*youdu.User`。每个用户的 `Dept` 是所属部门 ID 列表，`DeptDetail` 按部门列出职务、权重和排序值。
+需要联系方式或职务时用 `List`，返回 `[]*youdu.User`。每个用户的 `DeptIDs` 是所属部门 ID 列表，`Positions` 中的每个 `youdu.DeptPosition` 记录一个部门中的职务、权重和排序值。
 
 ```go
 users, err := client.Users.List(ctx, 7)
@@ -32,7 +32,7 @@ if err != nil {
     return err
 }
 for _, user := range users {
-    for _, detail := range user.DeptDetail {
+    for _, detail := range user.Positions {
         if detail.DeptID == 7 {
             fmt.Println(user.Name, detail.Position)
         }
@@ -42,15 +42,15 @@ for _, user := range users {
 
 ### 获取部门用户
 
-只需账号、姓名、性别和所属部门时用 `ListSimple`，返回 `[]*youdu.UserSummary`。
+只需账号、姓名、性别和所属部门时用 `ListSummaries`，返回 `[]*youdu.UserSummary`。
 
 ```go
-members, err := client.Users.ListSimple(ctx, 7)
+members, err := client.Users.ListSummaries(ctx, 7)
 if err != nil {
     return err
 }
 for _, member := range members {
-    fmt.Println(member.UserID, member.Name)
+    fmt.Println(member.ID, member.Name)
 }
 ```
 
@@ -60,11 +60,11 @@ for _, member := range members {
 
 ### 创建用户
 
-`UserID` 为 1 到 64 个字符，`Dept` 填 1 到 20 个部门。姓名可以为空，性别 `0` 表示男，`1` 表示女。`EnableState` 留空时由服务端决定初始状态。
+`ID` 为 1 到 64 个字符，`DeptIDs` 填 1 到 20 个部门。姓名可以为空，性别 `0` 表示男，`1` 表示女。`State` 留空时由服务端决定初始状态。
 
 ```go
 return client.Users.Create(ctx, youdu.CreateUserRequest{
-    UserID: "10001", Name: "张三", Gender: 0, Dept: []int{7},
+    ID: "10001", Name: "张三", Gender: 0, DeptIDs: []int{7},
     Attributes: []youdu.UserAttribute{{Name: "岗位", Value: "研发"}},
 })
 ```
@@ -75,11 +75,11 @@ return client.Users.Create(ctx, youdu.CreateUserRequest{
 
 ```go
 return client.Users.Update(ctx, youdu.UpdateUserRequest{
-    UserID: "10001", Name: new(""), Gender: new(0),
+    ID: "10001", Name: new(""), Gender: new(0),
 })
 ```
 
-`nil` 表示不修改。`Dept` 和 `Attributes` 传非 nil 空切片时会发送空数组，具体清空行为以部署版本为准。创建和更新的自定义字段采用服务端示例的 `attrs`，参数表写作 `arrts`，待联调确认。短号 `ShortCode` 最多 32 个字符，需服务端 2023.3.1 或更高版本。
+`nil` 表示不修改。`DeptIDs` 和 `Attributes` 传非 nil 空切片时会发送空数组，具体清空行为以部署版本为准。创建和更新的自定义字段采用服务端示例的 `attrs`，参数表写作 `arrts`，待联调确认。短号 `ShortCode` 最多 32 个字符，需服务端 2023.3.1 或更高版本。
 
 ### 更新用户部门职务信息
 
@@ -93,20 +93,18 @@ return client.Users.UpdatePosition(ctx, youdu.UpdatePositionRequest{
 
 ### 更新用户拓展属性字段
 
-`RequirePasswordChange` 控制下次登录是否必须改密，`true` 开启，`false` 关闭。SDK 将它编码为 `needchangepwd` 对应的字符串 `"1"` 或 `"0"`。
+`SetPasswordChangeRequired` 控制下次登录是否必须改密，`true` 开启，`false` 关闭。SDK 将它编码为 `needchangepwd` 对应的字符串 `"1"` 或 `"0"`。
 
 ```go
-return client.Users.UpdateExtension(ctx, youdu.UpdateExtensionRequest{
-    UserID: "10001", RequirePasswordChange: true,
-})
+return client.Users.SetPasswordChangeRequired(ctx, "10001", true)
 ```
 
 ### 查询用户激活状态
 
-`EnableState` 返回禁用（`-1`）、未激活（`0`）或已授权（`1`）。请先判断错误，避免把查询失败当成未激活。
+`State` 返回禁用（`-1`）、未激活（`0`）或已授权（`1`）。请先判断错误，避免把查询失败当成未激活。
 
 ```go
-state, err := client.Users.EnableState(ctx, "10001")
+state, err := client.Users.State(ctx, "10001")
 if err != nil {
     return err
 }
@@ -116,10 +114,10 @@ fmt.Println(state)
 ### 修改用户激活状态
 
 ```go
-return client.Users.SetEnableState(ctx, []string{"10001"}, youdu.EnableAuthorizedState)
+return client.Users.SetState(ctx, []string{"10001"}, youdu.UserAuthorized)
 ```
 
-另可传 `youdu.EnableUnactivatedState` 或 `youdu.EnableForbidState`。状态 `0` 会明确发送。
+另可传 `youdu.UserUnactivated` 或 `youdu.UserDisabled`。状态 `0` 会明确发送。
 
 ### 删除用户
 
@@ -170,12 +168,10 @@ fmt.Println("收到业务数据，字节数", len(result.Data))
 
 ### 设置用户头像
 
-传入 `io.Reader` 和剩余字节数。长度未知时用 `-1`，`0` 表示空文件。SDK 读取并加密内容，使用 `file` 表单项上传。账号在查询参数中，不发送 `UploadFile.Name`。
+`youdu.AvatarUpload(src)` 默认读取到 EOF。已知剩余字节数时，用 `youdu.AvatarUpload(src).WithSize(size)` 校验长度。`0` 表示空文件。SDK 读取并加密内容，使用 `file` 表单项上传。账号在查询参数中，不发送 `UploadFile.Name`。
 
 ```go
-return client.Users.SetAvatar(ctx, "10001", youdu.UploadFile{
-    Reader: src, Size: -1,
-})
+return client.Users.SetAvatar(ctx, "10001", youdu.AvatarUpload(src))
 ```
 
 ### 获取用户头像
@@ -194,12 +190,12 @@ return client.Users.Avatar(ctx, "10001", youdu.AvatarLarge, dst)
 | --- | --- | --- |
 | `Client.GetUser` | `client.Users.Get(ctx, userID)` | `*youdu.User` 替代 `UserResponse` |
 | `Client.GetDeptUserList` | `client.Users.List(ctx, deptID)` | 直接遍历 `[]*youdu.User` |
-| `Client.GetDeptUserSimpleList` | `client.Users.ListSimple(ctx, deptID)` | 直接遍历 `[]*youdu.UserSummary` |
+| `Client.GetDeptUserSimpleList` | `client.Users.ListSummaries(ctx, deptID)` | 直接遍历 `[]*youdu.UserSummary` |
 | `Client.CreateUser` | `client.Users.Create(ctx, req)` | 只返回 `error` |
 | `Client.UpdateUser` | `client.Users.Update(ctx, req)` | 可选标量改用指针，只返回 `error` |
 | `Client.UpdateUserPosition` | `client.Users.UpdatePosition(ctx, req)` | 使用 `UpdatePositionRequest`，只返回 `error` |
-| `Client.GetUserEnableState` | `client.Users.EnableState(ctx, id)` | 直接返回 `EnableState` 和 `error` |
-| `Client.UpdateUserEnableState` | `client.Users.SetEnableState(ctx, ids, state)` | 只返回 `error` |
+| `Client.GetUserEnableState` | `client.Users.State(ctx, id)` | 直接返回 `UserState` 和 `error` |
+| `Client.UpdateUserEnableState` | `client.Users.SetState(ctx, ids, state)` | 只返回 `error` |
 | `Client.DeleteUser` | `client.Users.Delete(ctx, id)` | 单删改用 GET，只返回 `error` |
 | `Client.BatchDeleteUser` | `client.Users.BatchDelete(ctx, ids)` | 直接传账号切片，只返回 `error` |
 

@@ -19,7 +19,7 @@ if err != nil {
 fmt.Println(jobID)
 ```
 
-- 每次提交至少包含一个成员，成员账号和非空手机号须唯一。`Dept` 列出 1 到 20 个部门，`DeptDetail` 只填写这些部门中的职务。
+- 每次提交至少包含一个成员，成员账号和非空手机号须唯一。`DeptIDs` 列出 1 到 20 个部门，`Positions` 只填写这些部门中的职务。
 - `Departments` 为 `nil` 时省略可选的 `deptList`。SDK 拒绝显式空切片，以防导出异常后误提交。提交部门时应包含完整层级，根部门用 `ParentID: 0` 引用，无需单独列出。省略部门列表时无法在本地检查引用，也不能假定服务端会保留原有部门。
 - 同级部门的显式 `SortID` 必须唯一，`new(0)` 也参与检查。`AuthType: new(youdu.AuthLocal)` 发送本地认证值 0，留空则省略该字段。
 - 如需[完成通知](../callback/README.md#全量覆盖完成通知)，可通过 `Callback: &youdu.OrganizationCallback{URL: callbackURL, Token: signingToken}` 传入通知设置。避免记录签名令牌、`PasswordHash` 或包含这些字段的 JSON。

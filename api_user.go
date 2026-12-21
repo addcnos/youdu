@@ -30,9 +30,9 @@ type UserService interface {
 	// and positions. A department ID of zero selects the root department.
 	List(ctx context.Context, deptID int, opts ...RequestOption) ([]*User, error)
 
-	// ListSimple requests only account IDs, names, gender and department IDs.
+	// ListSummaries requests only account IDs, names, gender and department IDs.
 	// Like List, it returns an empty slice for an empty userList.
-	ListSimple(ctx context.Context, deptID int, opts ...RequestOption) ([]*UserSummary, error)
+	ListSummaries(ctx context.Context, deptID int, opts ...RequestOption) ([]*UserSummary, error)
 
 	// Create adds an account. The server checks account and mobile uniqueness.
 	Create(ctx context.Context, req CreateUserRequest, opts ...RequestOption) error
@@ -44,15 +44,16 @@ type UserService interface {
 	// Clearing a position with new("") requires Youdu 2023.3.1 or later.
 	UpdatePosition(ctx context.Context, req UpdatePositionRequest, opts ...RequestOption) error
 
-	// UpdateExtension controls whether the next sign-in requires a password change.
-	UpdateExtension(ctx context.Context, req UpdateExtensionRequest, opts ...RequestOption) error
+	// SetPasswordChangeRequired controls whether the user must change their
+	// password at the next sign-in. Pass false to clear the requirement.
+	SetPasswordChangeRequired(ctx context.Context, id string, required bool, opts ...RequestOption) error
 
-	// EnableState reads the activation state. Check err before using the
+	// State reads the activation state. Check err before using the
 	// result because zero is also a valid state.
-	EnableState(ctx context.Context, id string, opts ...RequestOption) (EnableState, error)
+	State(ctx context.Context, id string, opts ...RequestOption) (UserState, error)
 
-	// SetEnableState sets one state for all listed accounts in a single call.
-	SetEnableState(ctx context.Context, ids []string, state EnableState, opts ...RequestOption) error
+	// SetState sets one state for all listed accounts in a single call.
+	SetState(ctx context.Context, ids []string, state UserState, opts ...RequestOption) error
 
 	// Delete removes a single account. Although Youdu uses GET for this
 	// operation, the SDK treats it as a write and never replays it.
@@ -76,7 +77,7 @@ type UserService interface {
 	SearchQuit(ctx context.Context, account string, opts ...RequestOption) (*QuitSearchResult, error)
 
 	// SetAvatar encrypts and uploads file for the account. The file name
-	// is ignored. Use Size -1 for an unknown length. The caller owns Reader.
+	// is ignored. Use [AvatarUpload] for an unknown length. The caller owns Reader.
 	SetAvatar(ctx context.Context, id string, file UploadFile, opts ...RequestOption) error
 
 	// Avatar downloads the selected size into dst. Both avatar operations
@@ -98,8 +99,8 @@ func validUserID(id string) bool {
 
 type userService struct{ client *Client }
 
-// DeptDetail describes one of a user's positions in a department.
-type DeptDetail struct {
+// DeptPosition describes one of a user's positions in a department.
+type DeptPosition struct {
 	DeptID   int    `json:"deptId"`
 	Position string `json:"position"`
 	Weight   int    `json:"weight"` // Higher values rank this position first.
@@ -108,22 +109,22 @@ type DeptDetail struct {
 
 // User is a directory profile returned by [UserService.Get] and [UserService.List].
 type User struct {
-	UserID     string       `json:"userId"`
-	Name       string       `json:"name"`
-	Gender     int          `json:"gender"` // 0 for male, 1 for female.
-	Mobile     string       `json:"mobile"`
-	Phone      string       `json:"phone"`
-	Email      string       `json:"email"`
-	Dept       []int        `json:"dept"` // Department IDs.
-	DeptDetail []DeptDetail `json:"deptDetail"`
+	ID        string         `json:"userId"`
+	Name      string         `json:"name"`
+	Gender    int            `json:"gender"` // 0 for male, 1 for female.
+	Mobile    string         `json:"mobile"`
+	Phone     string         `json:"phone"`
+	Email     string         `json:"email"`
+	DeptIDs   []int          `json:"dept"`
+	Positions []DeptPosition `json:"deptDetail"`
 }
 
-// UserSummary is a department member returned by [UserService.ListSimple].
+// UserSummary is a department member returned by [UserService.ListSummaries].
 type UserSummary struct {
-	UserID string `json:"userId"`
-	Name   string `json:"name"`
-	Gender int    `json:"gender"` // 0 for male, 1 for female.
-	Dept   []int  `json:"dept"`   // Department IDs.
+	ID      string `json:"userId"`
+	Name    string `json:"name"`
+	Gender  int    `json:"gender"` // 0 for male, 1 for female.
+	DeptIDs []int  `json:"dept"`
 }
 
 func (s *userService) Get(ctx context.Context, id string, opts ...RequestOption) (*User, error) {
@@ -139,7 +140,7 @@ func (s *userService) Get(ctx context.Context, id string, opts ...RequestOption)
 	if err != nil {
 		return nil, err
 	}
-	if user.UserID != id {
+	if user.ID != id {
 		return nil, errors.New("youdu: unexpected user ID in response")
 	}
 	return user, nil
@@ -149,7 +150,7 @@ func (s *userService) List(ctx context.Context, deptID int, opts ...RequestOptio
 	return listUsers[User](ctx, s.client, "/cgi/user/list", deptID, opts...)
 }
 
-func (s *userService) ListSimple(ctx context.Context, deptID int, opts ...RequestOption) ([]*UserSummary, error) {
+func (s *userService) ListSummaries(ctx context.Context, deptID int, opts ...RequestOption) ([]*UserSummary, error) {
 	return listUsers[UserSummary](ctx, s.client, "/cgi/user/simplelist", deptID, opts...)
 }
 

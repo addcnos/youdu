@@ -65,7 +65,7 @@ make lint
 | [离职与恢复](https://youdu.cn/doc#41-147) | `TestEmployment` 覆盖仅返回状态码和带数据两种响应。`SearchQuit` 有数据时保留原始 JSON，无数据时无法判断人数。 | 在 2023.2.5 及以上取得命中和未命中的脱敏响应。按账号恢复要求 2023.3.1 起。 |
 | [头像](https://youdu.cn/doc#41-147) | `TestUserAvatar` 使用账号查询参数和加密 `file` 表单项。 | 验证设置后可读取同一头像，记录该版本是否要求额外的表单字段。 |
 | [部门排序](https://youdu.cn/doc#41-146) | `TestDepartmentWrite` 覆盖移动至首位和指定部门后。SDK 不探测版本。 | 服务端至少 2023.3.1，移动测试部门后重新查询并确认顺序。 |
-| [系统全员通知](https://youdu.cn/doc#41-137) | `SystemNotice.OnlyOnline` 仅编码为示例中的 `onliyOnline`，参数表为 `onlyOnline`。见 `TestNoticeContent`。 | 在专用测试企业分别用 true、false 观察在线成员及离线后重登成员是否收到。 |
+| [系统全员通知](https://youdu.cn/doc#41-137) | `System.OnlyOnline` 仅编码为示例中的 `onliyOnline`，参数表为 `onlyOnline`。见 `TestNoticeContent`。 | 在专用测试企业分别用 true、false 观察在线成员及离线后重登成员是否收到。 |
 | [会话外链与图文](https://youdu.cn/doc#41-143) | 概述提及两者，正文只给出五种结构。`TestSessionSend` 覆盖文本、图片、文件、语音和视频。 | 取得对应版本的可靠请求样例、成功响应和实际展示结果后再扩展。 |
 | [应用回调包 ID](https://youdu.cn/doc#41-138) | `TestCallbackCodec` 覆盖字符串和大整数，`PackageID` 用字符串保留精度。SDK 不代做去重。 | 确认同包重投的 ID、类型和幂等处理结果。会话事件可省略包 ID。 |
 | [会话审计](https://youdu.cn/doc#41-144) | `TestSessionEvents` 覆盖单图、混排和会话变更。 | 启用消息审计插件，核对单图、空标题、消息顺序和重投。 |

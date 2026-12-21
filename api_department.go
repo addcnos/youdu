@@ -39,9 +39,9 @@ type DepartmentService interface {
 	// children and members. The SDK never replays this GET.
 	Delete(ctx context.Context, id int, opts ...RequestOption) error
 
-	// Sort moves id after behindDeptID. Use zero for behindDeptID to move
-	// id to the first position. Requires Youdu 2023.3.1 or later.
-	Sort(ctx context.Context, id, behindDeptID int, opts ...RequestOption) error
+	// MoveAfter places deptID immediately after afterID. Use zero for afterID
+	// to move the department to the first position. Requires Youdu 2023.3.1 or later.
+	MoveAfter(ctx context.Context, deptID, afterID int, opts ...RequestOption) error
 }
 
 type departmentService struct{ client *Client }

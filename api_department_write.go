@@ -80,10 +80,10 @@ func (s *departmentService) Delete(ctx context.Context, id int, opts ...RequestO
 	return s.client.do(ctx, op, url.Values{"id": {strconv.Itoa(id)}}, nil, opts...)
 }
 
-func (s *departmentService) Sort(ctx context.Context, id, behindDeptID int, opts ...RequestOption) error {
-	if id <= 0 || behindDeptID < 0 || id == behindDeptID {
+func (s *departmentService) MoveAfter(ctx context.Context, deptID, afterID int, opts ...RequestOption) error {
+	if deptID <= 0 || afterID < 0 || deptID == afterID {
 		return errors.New("youdu: invalid department sort target")
 	}
 	op := operation{method: http.MethodPost, path: "/cgi/dept/sort", accessToken: true}
-	return s.client.do(ctx, op, map[string]int{"id": id, "behindDeptId": behindDeptID}, nil, opts...)
+	return s.client.do(ctx, op, map[string]int{"id": deptID, "behindDeptId": afterID}, nil, opts...)
 }

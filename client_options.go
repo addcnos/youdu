@@ -64,7 +64,7 @@ func WithTokenProvider(provider TokenProvider) Option {
 
 // WithRetryPolicy replaces the default decision for safe queries. It cannot
 // enable retries for writes or add retries to a client set by [WithHTTPClient].
-// Return false from policy to disable retries.
+// To disable retries entirely, use [WithoutRetries].
 func WithRetryPolicy(policy RetryPolicy) Option {
 	return optionFunc(func(cfg *config) error {
 		if policy == nil {
@@ -73,6 +73,13 @@ func WithRetryPolicy(policy RetryPolicy) Option {
 		cfg.retryPolicy = policy
 		return nil
 	})
+}
+
+// WithoutRetries disables the SDK's automatic retries for safe queries.
+// It does not change the behavior of a client supplied via [WithHTTPClient].
+// When combined with [WithRetryPolicy], the last option wins.
+func WithoutRetries() Option {
+	return WithRetryPolicy(func(string, int, int, error) bool { return false })
 }
 
 // WithUserAgent replaces the default "go-youdu/3" User-Agent when passed to

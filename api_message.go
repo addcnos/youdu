@@ -118,17 +118,17 @@ func (r *appMessageRequest) setContent(body AppMessage) error {
 		return r.setExternalLinks(&c)
 	case *ExternalLinksContent:
 		return r.setExternalLinks(c)
-	case SystemContent:
+	case System:
 		return r.setSystem(&c)
-	case *SystemContent:
+	case *System:
 		return r.setSystem(c)
 	case SMSContent:
 		return r.setSMS(&c)
 	case *SMSContent:
 		return r.setSMS(c)
-	case MailContent:
+	case Mail:
 		return r.setMail(&c)
-	case *MailContent:
+	case *Mail:
 		return r.setMail(c)
 	default:
 		return errors.New("youdu: missing or unsupported application message")

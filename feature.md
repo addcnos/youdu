@@ -37,7 +37,7 @@
 | GET | `/cgi/dept/delete` | [删除部门](docs/enterprise_contacts/departments.md#删除部门) | `Departments.Delete` | `TestDepartmentWrite` |
 | GET | `/cgi/dept/list` | [获取部门列表](docs/enterprise_contacts/departments.md#获取部门列表) | `Departments.List` | `TestDepartmentRead` |
 | GET | `/cgi/dept/getid` | [获取部门别名列表](docs/enterprise_contacts/departments.md#获取部门别名列表)、[按别名查询部门 ID](docs/enterprise_contacts/departments.md#按别名查询部门-id) | `Departments.Aliases`、`Departments.IDByAlias` | `TestDepartmentRead` |
-| POST | `/cgi/dept/sort` | [调整部门排序](docs/enterprise_contacts/departments.md#调整部门排序) **新增** | `Departments.Sort` | `TestDepartmentWrite` |
+| POST | `/cgi/dept/sort` | [调整部门排序](docs/enterprise_contacts/departments.md#调整部门排序) **新增** | `Departments.MoveAfter` | `TestDepartmentWrite` |
 
 ## 用户与认证
 
@@ -50,12 +50,12 @@
 | POST | `/cgi/user/batchdelete` | [批量删除用户](docs/enterprise_contacts/users.md#批量删除用户) | `Users.BatchDelete` | `TestUserStateDelete` |
 | GET | `/cgi/user/get` | [获取用户信息](docs/enterprise_contacts/users.md#获取用户信息) | `Users.Get` | `TestUsersRead` |
 | GET | `/cgi/user/list` | [获取部门用户详细信息](docs/enterprise_contacts/users.md#获取部门用户详细信息) | `Users.List` | `TestUsersRead` |
-| GET | `/cgi/user/simplelist` | [获取部门用户](docs/enterprise_contacts/users.md#获取部门用户) | `Users.ListSimple` | `TestUsersRead` |
+| GET | `/cgi/user/simplelist` | [获取部门用户](docs/enterprise_contacts/users.md#获取部门用户) | `Users.ListSummaries` | `TestUsersRead` |
 | POST | `/cgi/avatar/set` | [设置用户头像](docs/enterprise_contacts/users.md#设置用户头像) **新增** | `Users.SetAvatar` | `TestUserAvatar` |
 | GET | `/cgi/avatar/get` | [获取用户头像](docs/enterprise_contacts/users.md#获取用户头像) **新增** | `Users.Avatar` | `TestUserAvatar` |
-| POST | `/cgi/user/extend/update` | [更新扩展属性](docs/enterprise_contacts/users.md#更新用户拓展属性字段) **新增** | `Users.UpdateExtension` | `TestUsersWrite` |
-| GET | `/cgi/user/enable/state` | [查询用户激活状态](docs/enterprise_contacts/users.md#查询用户激活状态) | `Users.EnableState` | `TestUserStateDelete` |
-| POST | `/cgi/user/enable/stateupdate` | [修改用户激活状态](docs/enterprise_contacts/users.md#修改用户激活状态) | `Users.SetEnableState` | `TestUserStateDelete` |
+| POST | `/cgi/user/extend/update` | [更新扩展属性](docs/enterprise_contacts/users.md#更新用户拓展属性字段) **新增** | `Users.SetPasswordChangeRequired` | `TestUsersWrite` |
+| GET | `/cgi/user/enable/state` | [查询用户激活状态](docs/enterprise_contacts/users.md#查询用户激活状态) | `Users.State` | `TestUserStateDelete` |
+| POST | `/cgi/user/enable/stateupdate` | [修改用户激活状态](docs/enterprise_contacts/users.md#修改用户激活状态) | `Users.SetState` | `TestUserStateDelete` |
 | POST | `/cgi/user/quit` | [用户离职](docs/enterprise_contacts/users.md#用户离职) **新增** | `Users.Quit` | `TestEmployment` |
 | POST | `/cgi/user/restore` | [恢复离职用户](docs/enterprise_contacts/users.md#恢复离职用户) **新增** | `Users.Restore` | `TestEmployment` |
 | POST | `/cgi/user/quit/search` | [查询离职人员](docs/enterprise_contacts/users.md#查询离职人员) **新增** | `Users.SearchQuit` | `TestEmployment` |
@@ -87,7 +87,7 @@
 | --- | --- | --- | --- | --- |
 | POST | `/cgi/media/upload` | [上传素材文件](docs/media/README.md#上传素材文件) | `Media.Upload` | `TestMediaUpload` |
 | POST | `/cgi/media/get` | [下载素材文件](docs/media/README.md#下载素材文件) | `Media.Download` | `TestMediaDownload` |
-| POST | `/cgi/media/search` | [查询素材文件信息](docs/media/README.md#查询素材文件信息) | `Media.Search` | `TestMediaUpload` |
+| POST | `/cgi/media/search` | [查询素材文件信息](docs/media/README.md#查询素材文件信息) | `Media.Info` | `TestMediaUpload` |
 
 ## 消息类型
 
@@ -97,7 +97,7 @@
 | --- | --- | --- |
 | 应用 | [`Text`](docs/enterprise_application/enterpriseMessage.md#文本消息) | `TestSendText` |
 | 应用 | [`Image`](docs/enterprise_application/enterpriseMessage.md#图片消息)、[`File`](docs/enterprise_application/enterpriseMessage.md#文件消息)、[`News`](docs/enterprise_application/enterpriseMessage.md#图文消息)、[`Link`](docs/enterprise_application/enterpriseMessage.md#隐式链接)、[`ExternalLinks`](docs/enterprise_application/enterpriseMessage.md#外链消息) | `TestAppContent` |
-| 应用 | [`System`](docs/enterprise_application/enterpriseMessage.md#系统消息)、[`SMS`](docs/enterprise_application/enterpriseMessage.md#短信消息)、[`Mail`](docs/enterprise_application/enterpriseMessage.md#邮件消息) | `TestNoticeContent` |
+| 应用 | [`System`](docs/enterprise_application/enterpriseMessage.md#系统消息)、[`IncomingSMS`](docs/enterprise_application/enterpriseMessage.md#短信消息)、[`Mail`](docs/enterprise_application/enterpriseMessage.md#邮件消息) | `TestNoticeContent` |
 | 会话 | [`Text`](docs/session_message/sendSessionMessage.md#文本消息)、[`Image`](docs/session_message/sendSessionMessage.md#图片消息)、[`SessionFile`](docs/session_message/sendSessionMessage.md#文件消息)、[`Voice`](docs/session_message/sendSessionMessage.md#语音消息)、[`Video`](docs/session_message/sendSessionMessage.md#视频消息) | `TestSessionSend` |
 
 [菜单归档解析](docs/menu/README.md#读取消息和附件)用 `youdu.ReadArchive` 读取下载后的 ZIP、消息与附件，由 `TestMenuArchive` 覆盖。解析在本地完成，不增加请求路径。[响应页面](docs/menu/README.md#第三方接口处理响应)由接入方实现。

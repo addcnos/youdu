@@ -39,7 +39,8 @@ func TestUserStateDelete(t *testing.T) {
 			assert.False(t, found)
 		}
 	})
-	for _, state := range []youdu.EnableState{-1, 0, 1} {
+	for i, state := range []youdu.UserState{youdu.UserDisabled, youdu.UserUnactivated, youdu.UserAuthorized} {
+		assert.Equal(t, i-1, int(state))
 		t.Run(fmt.Sprintf("read %d", state), func(t *testing.T) {
 			reply := sessionResult(t, fmt.Sprintf(`{"enableState":%d}`, state))
 			var calls atomic.Int32
@@ -53,7 +54,7 @@ func TestUserStateDelete(t *testing.T) {
 				}
 				_, _ = io.WriteString(w, reply)
 			}), youdu.WithTokenProvider(&messageProvider{}))
-			got, err := client.Users.EnableState(t.Context(), account)
+			got, err := client.Users.State(t.Context(), account)
 			require.NoError(t, err)
 			assert.Equal(t, state, got)
 			assert.EqualValues(t, 2, calls.Load())
@@ -61,19 +62,19 @@ func TestUserStateDelete(t *testing.T) {
 		t.Run(fmt.Sprintf("set %d", state), func(t *testing.T) {
 			ids := []string{"00001", account}
 			c := userPostClient(t, setStatePath, map[string]any{"userIdList": ids, stateKey: state}, messageOK)
-			require.NoError(t, c.Users.SetEnableState(t.Context(), ids, state))
+			require.NoError(t, c.Users.SetState(t.Context(), ids, state))
 		})
 	}
 	t.Run("malformed state", testInvalidStateResult)
 	t.Run("invalid input", func(t *testing.T) {
 		users := offlineUsers(t)
 		ctx := t.Context()
-		_, err := users.EnableState(ctx, "")
+		_, err := users.State(ctx, "")
 		assert.Error(t, err)
 		assert.Error(t, users.Delete(ctx, " "))
-		assert.Error(t, users.SetEnableState(ctx, []string{account}, 2))
+		assert.Error(t, users.SetState(ctx, []string{account}, 2))
 		for _, ids := range [][]string{nil, {}, {account, " "}} {
-			assert.Error(t, users.SetEnableState(ctx, ids, 0))
+			assert.Error(t, users.SetState(ctx, ids, 0))
 			assert.Error(t, users.BatchDelete(ctx, ids))
 		}
 		assert.Error(t, users.BatchDelete(ctx, userAccounts(201)))
@@ -107,7 +108,7 @@ func TestUserStateDelete(t *testing.T) {
 		var apiErr *youdu.Error
 		require.ErrorAs(t, c.Users.BatchDelete(t.Context(), ids), &apiErr)
 		c = userPostClient(t, setStatePath, map[string]any{"userIdList": ids, stateKey: 0}, mediaTokenError)
-		require.ErrorAs(t, c.Users.SetEnableState(t.Context(), ids, 0), &apiErr)
+		require.ErrorAs(t, c.Users.SetState(t.Context(), ids, 0), &apiErr)
 	})
 }
 
@@ -120,7 +121,7 @@ func testInvalidStateResult(t *testing.T) {
 		c := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, reply)
 		}), youdu.WithTokenProvider(&messageProvider{}))
-		_, err := c.Users.EnableState(t.Context(), account)
+		_, err := c.Users.State(t.Context(), account)
 		require.Error(t, err)
 	}
 }

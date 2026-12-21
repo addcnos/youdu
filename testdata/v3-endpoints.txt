@@ -13,7 +13,7 @@ POST /cgi/dept/update Departments.Update TestDepartmentWrite
 GET /cgi/dept/delete Departments.Delete TestDepartmentWrite
 GET /cgi/dept/list Departments.List TestDepartmentRead
 GET /cgi/dept/getid Departments.Aliases,Departments.IDByAlias TestDepartmentRead
-POST /cgi/dept/sort Departments.Sort TestDepartmentWrite
+POST /cgi/dept/sort Departments.MoveAfter TestDepartmentWrite
 POST /cgi/user/create Users.Create TestUsersWrite
 POST /cgi/user/update Users.Update TestUsersWrite
 POST /cgi/user/positionupdate Users.UpdatePosition TestUsersWrite
@@ -21,12 +21,12 @@ GET /cgi/user/delete Users.Delete TestUserStateDelete
 POST /cgi/user/batchdelete Users.BatchDelete TestUserStateDelete
 GET /cgi/user/get Users.Get TestUsersRead
 GET /cgi/user/list Users.List TestUsersRead
-GET /cgi/user/simplelist Users.ListSimple TestUsersRead
+GET /cgi/user/simplelist Users.ListSummaries TestUsersRead
 POST /cgi/avatar/set Users.SetAvatar TestUserAvatar
 GET /cgi/avatar/get Users.Avatar TestUserAvatar
-POST /cgi/user/extend/update Users.UpdateExtension TestUsersWrite
-GET /cgi/user/enable/state Users.EnableState TestUserStateDelete
-POST /cgi/user/enable/stateupdate Users.SetEnableState TestUserStateDelete
+POST /cgi/user/extend/update Users.SetPasswordChangeRequired TestUsersWrite
+GET /cgi/user/enable/state Users.State TestUserStateDelete
+POST /cgi/user/enable/stateupdate Users.SetState TestUserStateDelete
 POST /cgi/user/quit Users.Quit TestEmployment
 POST /cgi/user/restore Users.Restore TestEmployment
 POST /cgi/user/quit/search Users.SearchQuit TestEmployment
@@ -43,4 +43,4 @@ POST /cgi/org/replaceall Organization.ReplaceAll TestReplaceAll
 GET /cgi/getjobresult Organization.Job TestReplaceAll
 POST /cgi/media/upload Media.Upload TestMediaUpload
 POST /cgi/media/get Media.Download TestMediaDownload
-POST /cgi/media/search Media.Search TestMediaUpload
+POST /cgi/media/search Media.Info TestMediaUpload

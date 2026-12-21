@@ -17,13 +17,14 @@ type MediaService interface {
 	// [ImageUpload], [FileUpload], [VoiceUpload] or [VideoUpload].
 	// Upload checks the length before contacting Youdu. The default client
 	// does not retry uploads. [WithHTTPClient] delegates retries to your client.
-	// Use the returned ID in a message or pass it to Search.
-	Upload(ctx context.Context, req UploadMediaRequest, opts ...RequestOption) (*MediaUploadResult, error)
+	// The result combines the server's ID with the submitted name and the
+	// actual byte count, even if the length was unknown before upload.
+	Upload(ctx context.Context, req UploadMediaRequest, opts ...RequestOption) (*MediaInfo, error)
 
-	// Search retrieves the name and byte count without fetching the file.
+	// Info retrieves the name and byte count without fetching the file.
 	// The default client may retry once. [WithFileLimit] does not restrict
 	// the size reported by a metadata query.
-	Search(ctx context.Context, id string, opts ...RequestOption) (*MediaInfo, error)
+	Info(ctx context.Context, id string, opts ...RequestOption) (*MediaInfo, error)
 
 	// Download validates the metadata and the entire file before writing to
 	// dst. The default client may retry once before writing starts. A writer
@@ -51,6 +52,13 @@ type UploadFile struct {
 	Name   string
 	Reader io.Reader
 	Size   int64 // Exact byte count, including zero for an empty file. Use -1 if unknown.
+}
+
+// WithSize returns a copy with the exact number of bytes remaining in Reader.
+// Both copies share the reader. Use zero for an empty file or -1 for an unknown size.
+func (f UploadFile) WithSize(size int64) UploadFile {
+	f.Size = size
+	return f
 }
 
 // UploadMediaRequest pairs a file with its intended use. The constructors
@@ -91,19 +99,22 @@ func newUpload(kind FileType, name string, reader io.Reader) UploadMediaRequest 
 // the reader. Zero means an empty file and -1 restores the unknown length.
 // Both requests share the same reader and its current position.
 func (r UploadMediaRequest) WithSize(size int64) UploadMediaRequest {
-	r.File.Size = size
+	r.File = r.File.WithSize(size)
 	return r
 }
 
-// MediaUploadResult identifies a newly uploaded file.
-type MediaUploadResult struct {
-	ID string `json:"mediaId"`
-}
-
-// MediaInfo contains the file name reported by Youdu and its plaintext size in bytes.
+// MediaInfo identifies a file and gives its name and plaintext size in bytes.
+// Upload uses the submitted name. Info and Download use the name reported by Youdu.
 type MediaInfo struct {
+	ID   string `json:"mediaId"`
 	Name string `json:"name"`
 	Size int64  `json:"size"`
+}
+
+// SessionFile builds a file message for [SessionService.Send] without
+// querying Youdu. Use [File] with m.ID for an application message.
+func (m MediaInfo) SessionFile() SessionFileContent {
+	return SessionFile(m.ID, m.Name, m.Size)
 }
 
 type mediaRequest struct {
@@ -112,7 +123,7 @@ type mediaRequest struct {
 
 func (s *mediaService) Upload(
 	ctx context.Context, req UploadMediaRequest, opts ...RequestOption,
-) (*MediaUploadResult, error) {
+) (*MediaInfo, error) {
 	switch req.Type {
 	case FileTypeImage, FileTypeFile, FileTypeVoice, FileTypeVideo:
 	default:
@@ -122,10 +133,20 @@ func (s *mediaService) Upload(
 		return nil, errors.New("youdu: upload requires a file name and reader")
 	}
 	c := s.client
-	op := operation{method: http.MethodPost, path: "/cgi/media/upload", accessToken: true, encode: c.encodeUpload}
-	var result MediaUploadResult
+	result := MediaInfo{Name: req.File.Name}
+	op := operation{
+		method: http.MethodPost, path: "/cgi/media/upload", accessToken: true,
+		encode: func(r *http.Request, _ any) error {
+			data, err := protocol.ReadFile(r.Context(), req.File.Reader, req.File.Size, c.config.fileLimit)
+			if err != nil {
+				return err
+			}
+			result.Size = int64(len(data))
+			return protocol.EncodeUpload(r, c.codec, c.config.buin, c.config.appID, string(req.Type), result.Name, data)
+		},
+	}
 	fields := protocol.Fields{"mediaId": &result.ID}
-	if err := c.do(ctx, op, req, &fields, opts...); err != nil {
+	if err := c.do(ctx, op, nil, &fields, opts...); err != nil {
 		return nil, err
 	}
 	if !validMessageField(result.ID) {
@@ -139,7 +160,7 @@ func missingStream(stream any) bool {
 	return stream == nil || (v.Kind() == reflect.Pointer && v.IsNil())
 }
 
-func (s *mediaService) Search(ctx context.Context, id string, opts ...RequestOption) (*MediaInfo, error) {
+func (s *mediaService) Info(ctx context.Context, id string, opts ...RequestOption) (*MediaInfo, error) {
 	if !validMessageField(id) {
 		return nil, errors.New("youdu: invalid media ID")
 	}
@@ -148,7 +169,7 @@ func (s *mediaService) Search(ctx context.Context, id string, opts ...RequestOpt
 	if err := s.client.do(ctx, op, mediaRequest{ID: id}, &info, opts...); err != nil {
 		return nil, err
 	}
-	return &MediaInfo{Name: info.Name, Size: info.Size}, nil
+	return &MediaInfo{ID: id, Name: info.Name, Size: info.Size}, nil
 }
 
 func (s *mediaService) Download(
@@ -165,5 +186,5 @@ func (s *mediaService) Download(
 	if err := s.client.do(ctx, op, mediaRequest{ID: id}, &file, opts...); err != nil {
 		return nil, err
 	}
-	return &MediaInfo{Name: file.info.Name, Size: file.info.Size}, nil
+	return &MediaInfo{ID: id, Name: file.info.Name, Size: file.info.Size}, nil
 }
