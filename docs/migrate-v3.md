@@ -133,7 +133,7 @@ return err
 - SDK 的默认重试策略仍然生效。用 `WithRetryPolicy` 自定义策略，或用 `WithoutRetries()` 关闭 SDK 重试。两者同时传入时，最后一个生效。
 - v3 移除了 `NewRetryableHTTPClient`、`RetryableHTTPClientOption` 和全部 `WithRetryableHTTPClient*` 选项。只需要查询重试时，直接用 `NewClient`。如果已有客户端自行重试，传入 `youdu.WithHTTPClient(httpClient)` 和 `youdu.WithoutRetries()`，并检查客户端是否会重复发送写请求。
 - 内置凭证按客户端缓存，同一应用客户端的并发刷新会合并。`100001` 和 `100002` 使被拒绝的旧凭证失效。安全查询与传输故障共用一次重试预算，写请求直接返回错误。
-- `WithTokenProvider` 完整替换取值与缓存。按 `TokenKey{BaseURL, Buin, AppID}` 隔离，用并发安全的 `Token` 和 `Invalidate` 实现共享。仅清除仍与被拒绝值相同的令牌。详见[凭证接口](../token.go)和[重试规则](client.md#错误与重试)。
+- `WithTokenProvider` 完整替换取值与缓存。按 `TokenKey{BaseURL, Buin, AppID}` 隔离，用并发安全的 `Token` 和 `Invalidate` 实现共享。仅清除仍与被拒绝值相同的令牌。详见[凭证接口](../token.go)和[重试规则](errors.md)。
 
 ## 接收回调
 

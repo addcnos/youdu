@@ -4,7 +4,7 @@
 
 有度 Go SDK v3 覆盖 **46 条主动请求路径**。以 [v2 基线](https://github.com/addcnos/youdu/tree/386068a892e6cf50d64da49d62fa51886bae5955) 的 34 条为起点，表中标有**新增**的 12 条为 v3 补齐的路径。点击操作名查看用法。测试使用模拟服务，真实部署的兼容性见验证记录。
 
-服务入口省略 `client.` 前缀。内置凭证由 SDK 按需获取，`TokenProvider.Token` 是自定义凭证实现的入口。默认[重试策略](docs/client.md#错误与重试)只允许明确可重放的查询重试一次，删除等写操作即使用 GET 也不会自动重发。
+服务入口省略 `client.` 前缀。内置凭证由 SDK 按需获取，`TokenProvider.Token` 是自定义凭证实现的入口。默认[重试策略](docs/errors.md)只允许明确可重放的查询重试一次，删除等写操作即使用 GET 也不会自动重发。
 
 [应用与单点登录](#应用与单点登录) · [会话与菜单](#会话与菜单) · [部门](#部门) · [用户与认证](#用户与认证) · [群](#群) · [全量覆盖](#全量覆盖) · [素材](#素材) · [消息类型](#消息类型) · [回调](#回调)
 
@@ -12,7 +12,7 @@
 
 | 方法 | 路径 | 操作与示例 | SDK 入口 | 回归测试 |
 | --- | --- | --- | --- | --- |
-| POST | `/cgi/gettoken` | [自动获取应用凭证](docs/client.md#应用凭证) | `TokenProvider.Token` | `TestTokenProvider` |
+| POST | `/cgi/gettoken` | [自动获取应用凭证](docs/client.md#access-tokens) | `TokenProvider.Token` | `TestTokenProvider` |
 | POST | `/cgi/msg/send` | [发送应用消息](docs/enterprise_application/enterpriseMessage.md#应用消息) | `Messages.Send` | `TestSendText`、`TestAppContent`、`TestNoticeContent` |
 | POST | `/cgi/set.ent.notice` | [设置角标](docs/enterprise_application/popWindowMessage.md#设置角标) **新增** | `Messages.SetBadge` | `TestBadgePopup` |
 | POST | `/cgi/popwindow` | [发送弹窗消息](docs/enterprise_application/popWindowMessage.md#弹窗消息) | `Messages.Popup` | `TestBadgePopup` |

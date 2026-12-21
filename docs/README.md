@@ -1,6 +1,6 @@
 # Youdu Go SDK guides
 
-[Send your first message](../README.md#quick-start) with Go 1.26.0 or later.
+[Send your first message](getting-started.md) with Go 1.26.0 or later.
 If Youdu calls your service, start with [receiving callbacks](callback/README.md).
 You can handle incoming events without creating an outbound client.
 
@@ -20,7 +20,7 @@ You can handle incoming events without creating an outbound client.
 ## Configure and troubleshoot
 
 - [Client setup](client.md) covers timeouts, custom HTTP clients, request headers and shared access tokens.
-- [Errors and retries](client.md#错误与重试) explains how to inspect a failure and decide whether to repeat a call.
+- [Errors and retries](errors.md) explains how to inspect a failure and decide whether to repeat a call.
 - [Server compatibility](verification-v3.md#待核实的协议差异) lists version requirements and behaviors to confirm on your deployment.
 
 ## Look up an API

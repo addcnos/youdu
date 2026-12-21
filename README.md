@@ -85,7 +85,7 @@ The [guides](docs/README.md) include Go examples and explanations in Chinese.
 | Authenticate users | [Single sign-on](docs/sso/README.md) · [Third-party authentication](docs/enterprise_contacts/thirdAuth.md) |
 | Work with files | [Upload and download media](docs/media/README.md) · [Read chat archives](docs/menu/README.md) |
 | Receive callbacks | [HTTP handlers](docs/callback/README.md#http-接入) · [Application messages](docs/callback/README.md#应用消息) · [Session audits](docs/callback/README.md#会话审计) · [Sign-in](docs/callback/README.md#第三方认证回调) · [Directory jobs](docs/callback/README.md#全量覆盖完成通知) |
-| Configure the client | [Request options](docs/client.md#请求选项) · [Access tokens](docs/client.md#应用凭证) · [Errors and retries](docs/client.md#错误与重试) |
+| Configure the client | [Request options](docs/client.md#set-request-options) · [Access tokens](docs/client.md#access-tokens) · [Errors and retries](docs/errors.md) |
 
 ## License
 

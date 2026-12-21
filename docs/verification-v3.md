@@ -84,7 +84,7 @@ make lint
 | 4. 根包管理主动调用，回调独立 | [迁移指南](migrate-v3.md) | `go doc -all .` 和 `go doc -all ./callback` |
 | 5. 四个必填参数与可选配置 | [初始化](../README.md#quick-start) | `TestClientOptions`、`TestMigrationExample` |
 | 6. 请求结构按值传递，局部更新区分零值 | [更新用户](enterprise_contacts/users.md#更新用户) | `TestUsersWrite` |
-| 7. 默认按业务操作决定重试 | [重试规则](client.md#错误与重试) | `TestRetryPolicy`、`TestUserStateDelete` |
+| 7. 默认按业务操作决定重试 | [重试规则](errors.md) | `TestRetryPolicy`、`TestUserStateDelete` |
 | 8. 凭证自动刷新，可替换提供方 | [凭证接口](../token.go) | `TestTokenProvider` |
 | 9. 客户端和请求选项分开，复用 `WithUserAgent` | [选项](migrate-v3.md#构造与选项) | `TestClientOptions`、`TestIdentify` |
 | 10. HTTP 处理器与独立解析、应答 | [回调示例](../callback/example_test.go) | `TestCallbackCodec`、`TestAppMessageHandler`、`TestSessionEvents`、`TestBusinessCallback` |
