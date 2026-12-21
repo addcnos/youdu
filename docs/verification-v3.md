@@ -1,6 +1,6 @@
 # v3 验证记录与已知限制
 
-**范围**　`3.x` 开发分支的[服务端 API](https://youdu.cn/doc#41-135)。本记录用于评审，不表示已发布 v3 或已验证任一有度部署。
+**范围**　[有度服务端 API](https://youdu.cn/doc#41-135) 的离线验证记录。测试结果只适用于列出的提交和环境，实际部署的兼容性需要单独确认。
 
 | 验证层次 | 结论 | 证据与边界 |
 | --- | --- | --- |
@@ -82,9 +82,9 @@ make lint
 | 2. 接收人与内容独立构造 | [发送示例](../example_message_test.go) | `TestSendText`、`TestSessionSend` |
 | 3. 直接返回业务结果或错误，通讯录对象用指针 | [用户查询](enterprise_contacts/users.md#获取用户信息) | `TestUsersRead`、`TestDepartmentRead`、`TestGroupsRead` |
 | 4. 根包管理主动调用，回调独立 | [迁移指南](migrate-v3.md) | `go doc -all .` 和 `go doc -all ./callback` |
-| 5. 四个必填参数与可选配置 | [初始化](../README.md#v3-client-in-development) | `TestClientOptions`、`TestMigrationExample` |
+| 5. 四个必填参数与可选配置 | [初始化](../README.md#quick-start) | `TestClientOptions`、`TestMigrationExample` |
 | 6. 请求结构按值传递，局部更新区分零值 | [更新用户](enterprise_contacts/users.md#更新用户) | `TestUsersWrite` |
-| 7. 默认按业务操作决定重试 | [重试规则](../README.md#retry-behavior) | `TestRetryPolicy`、`TestUserStateDelete` |
+| 7. 默认按业务操作决定重试 | [重试规则](client.md#错误与重试) | `TestRetryPolicy`、`TestUserStateDelete` |
 | 8. 凭证自动刷新，可替换提供方 | [凭证接口](../token.go) | `TestTokenProvider` |
 | 9. 客户端和请求选项分开，复用 `WithUserAgent` | [选项](migrate-v3.md#构造与选项) | `TestClientOptions`、`TestIdentify` |
 | 10. HTTP 处理器与独立解析、应答 | [回调示例](../callback/example_test.go) | `TestCallbackCodec`、`TestAppMessageHandler`、`TestSessionEvents`、`TestBusinessCallback` |

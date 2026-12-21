@@ -2,7 +2,7 @@
 
 # 角标与弹窗
 
-以下示例使用 [v3 客户端](../../README.md#v3-client-in-development) `client` 和调用方的 `ctx`。
+以下示例使用 [v3 客户端](../../README.md#quick-start) `client` 和调用方的 `ctx`。
 两个方法都使用应用的 AppID 和 AES 密钥加密请求，无需获取应用 Token。每段示例可单独使用。
 
 ## 设置角标

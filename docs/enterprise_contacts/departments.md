@@ -2,7 +2,7 @@
 
 ## 部门管理
 
-通过 [v3 客户端](../../README.md#v3-client-in-development)的 `client.Departments` 访问[有度部门管理接口](https://youdu.cn/doc#41-146)。
+通过 [v3 客户端](../../README.md#quick-start)的 `client.Departments` 访问[有度部门管理接口](https://youdu.cn/doc#41-146)。
 
 ### 获取部门列表
 

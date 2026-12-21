@@ -6,7 +6,7 @@
 
 ### 下载消息数据
 
-先校验身份，再由接入方的 `authorize` 检查该账号是否有权读取指定的导出文件。下面的示例使用 [v3 客户端](../../README.md#v3-client-in-development)，将 ZIP 保存在内存里，并把展开总量限制在 64 MiB。
+先校验身份，再由接入方的 `authorize` 检查该账号是否有权读取指定的导出文件。下面的示例使用 [v3 客户端](../../README.md#quick-start)，将 ZIP 保存在内存里，并把展开总量限制在 64 MiB。
 
 ```go
 func readMenu(ctx context.Context, client *youdu.Client, token, fileID string,

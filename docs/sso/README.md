@@ -6,7 +6,7 @@
 
 ## 验证身份
 
-以下示例使用 [v3 客户端](../../README.md#v3-client-in-development)。`client.SSO` 的类型是 `youdu.SSOService` 接口，测试时可以替换为自己的实现。调用方通过 `ctx` 控制超时和取消。
+以下示例使用 [v3 客户端](../../README.md#quick-start)。`client.SSO` 的类型是 `youdu.SSOService` 接口，测试时可以替换为自己的实现。调用方通过 `ctx` 控制超时和取消。
 
 ```go
 identity, err := client.SSO.Identify(ctx, identifyToken,

@@ -2,7 +2,7 @@
 
 ## 用户管理
 
-使用 [v3 客户端](../../README.md#v3-client-in-development)的 `client.Users` 管理企业通讯录。字段定义见[有度服务端用户管理文档](https://youdu.cn/doc#41-147)。
+使用 [v3 客户端](../../README.md#quick-start)的 `client.Users` 管理企业通讯录。字段定义见[有度服务端用户管理文档](https://youdu.cn/doc#41-147)。
 
 ### 获取用户信息
 

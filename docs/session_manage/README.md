@@ -2,7 +2,7 @@
 
 ## 会话管理
 
-使用 [v3 客户端](../../README.md#v3-client-in-development)的 `client.Sessions` 管理多人会话。
+使用 [v3 客户端](../../README.md#quick-start)的 `client.Sessions` 管理多人会话。
 以下示例按顺序执行，共用 `client` 和 `ctx`。单聊无需创建会话。
 
 ### 创建会话

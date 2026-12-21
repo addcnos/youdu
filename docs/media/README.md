@@ -2,7 +2,7 @@
 
 ## 素材管理
 
-使用 [v3 客户端](../../README.md#v3-client-in-development)的 `client.Media`。[有度服务端文档](https://youdu.cn/doc#41-151)介绍了素材类型和加密格式。
+使用 [v3 客户端](../../README.md#quick-start)的 `client.Media`。[有度服务端文档](https://youdu.cn/doc#41-151)介绍了素材类型和加密格式。
 
 ### 上传素材文件
 

@@ -6,10 +6,10 @@ v3 将 `Client` 上的业务方法移入服务接口。升级时先替换初始�
 
 ## 先跑通一个调用
 
-准备 Go 1.26.0 或更高版本。在使用 SDK 的模块中试用 `3.x` 开发分支，业务代码的导入路径从 `github.com/addcnos/youdu/v2` 改为 `github.com/addcnos/youdu/v3`。
+准备 Go 1.26.0 或更高版本。在项目目录安装 v3，将业务代码的导入路径从 `github.com/addcnos/youdu/v2` 改为 `github.com/addcnos/youdu/v3`。
 
 ```sh
-go get github.com/addcnos/youdu/v3@3.x
+go get github.com/addcnos/youdu/v3
 ```
 
 原来需要构造 `Config` 和 `TextMessageRequest`。以下 v3 示例保留同一业务流程，先查账号，再向查到的用户发送文本。`baseURL` 需要包含 HTTP 或 HTTPS 协议，可以带反向代理路径。`aesKey` 直接使用应用后台的 Base64 密钥。
@@ -133,7 +133,7 @@ return err
 - SDK 的默认重试策略仍然生效。用 `WithRetryPolicy` 自定义策略，或用 `WithoutRetries()` 关闭 SDK 重试。两者同时传入时，最后一个生效。
 - v3 移除了 `NewRetryableHTTPClient`、`RetryableHTTPClientOption` 和全部 `WithRetryableHTTPClient*` 选项。只需要查询重试时，直接用 `NewClient`。如果已有客户端自行重试，传入 `youdu.WithHTTPClient(httpClient)` 和 `youdu.WithoutRetries()`，并检查客户端是否会重复发送写请求。
 - 内置凭证按客户端缓存，同一应用客户端的并发刷新会合并。`100001` 和 `100002` 使被拒绝的旧凭证失效。安全查询与传输故障共用一次重试预算，写请求直接返回错误。
-- `WithTokenProvider` 完整替换取值与缓存。按 `TokenKey{BaseURL, Buin, AppID}` 隔离，用并发安全的 `Token` 和 `Invalidate` 实现共享。仅清除仍与被拒绝值相同的令牌。详见[凭证接口](../token.go)和[重试规则](../README.md#retry-behavior)。
+- `WithTokenProvider` 完整替换取值与缓存。按 `TokenKey{BaseURL, Buin, AppID}` 隔离，用并发安全的 `Token` 和 `Invalidate` 实现共享。仅清除仍与被拒绝值相同的令牌。详见[凭证接口](../token.go)和[重试规则](client.md#错误与重试)。
 
 ## 接收回调
 

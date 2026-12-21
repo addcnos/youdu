@@ -2,7 +2,7 @@
 
 ## 发送消息
 
-使用 [v3 客户端](../../README.md#v3-client-in-development)的 `client.Sessions.Send(ctx, sender, to, body, opts...)`。
+使用 [v3 客户端](../../README.md#quick-start)的 `client.Sessions.Send(ctx, sender, to, body, opts...)`。
 `sender` 是发送者的有度账号。每次选择一个目标，五类消息都适用于单聊和多人会话。
 
 | 发送目标 | 写法 | 请求中的目标字段 |
