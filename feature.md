@@ -91,13 +91,13 @@
 
 ## 消息类型
 
-下表按内容构造函数区分。应用消息共用 `Messages.Send`，会话消息共用 `Sessions.Send`。图文、外链等应用消息不能直接用于会话。
+应用消息共用 `Messages.Send`，会话消息共用 `Sessions.Send`。系统通知和邮件通知直接传入结构体。图文、外链等应用消息不能直接用于会话。
 
 | 发送入口 | 内容与示例 | 回归测试 |
 | --- | --- | --- |
 | 应用 | [`Text`](docs/enterprise_application/enterpriseMessage.md#文本消息) | `TestSendText` |
 | 应用 | [`Image`](docs/enterprise_application/enterpriseMessage.md#图片消息)、[`File`](docs/enterprise_application/enterpriseMessage.md#文件消息)、[`News`](docs/enterprise_application/enterpriseMessage.md#图文消息)、[`Link`](docs/enterprise_application/enterpriseMessage.md#隐式链接)、[`ExternalLinks`](docs/enterprise_application/enterpriseMessage.md#外链消息) | `TestAppContent` |
-| 应用 | [`System`](docs/enterprise_application/enterpriseMessage.md#系统消息)、[`IncomingSMS`](docs/enterprise_application/enterpriseMessage.md#短信消息)、[`Mail`](docs/enterprise_application/enterpriseMessage.md#邮件消息) | `TestNoticeContent` |
+| 应用 | [`System{...}`](docs/enterprise_application/enterpriseMessage.md#系统消息)、[`IncomingSMS`](docs/enterprise_application/enterpriseMessage.md#短信消息)、[`Mail{...}`](docs/enterprise_application/enterpriseMessage.md#邮件消息) | `TestNoticeContent` |
 | 会话 | [`Text`](docs/session_message/sendSessionMessage.md#文本消息)、[`Image`](docs/session_message/sendSessionMessage.md#图片消息)、[`SessionFile`](docs/session_message/sendSessionMessage.md#文件消息)、[`Voice`](docs/session_message/sendSessionMessage.md#语音消息)、[`Video`](docs/session_message/sendSessionMessage.md#视频消息) | `TestSessionSend` |
 
 [菜单归档解析](docs/menu/README.md#读取消息和附件)用 `youdu.ReadArchive` 读取下载后的 ZIP、消息与附件，由 `TestMenuArchive` 覆盖。解析在本地完成，不增加请求路径。[响应页面](docs/menu/README.md#第三方接口处理响应)由接入方实现。

@@ -184,7 +184,7 @@ return mailClient.Messages.Send(ctx, youdu.ToUser("10001"), clearUnread)
 
 | 旧方法 | 新的 `body` |
 | --- | --- |
-| `SendMessage` | 根据消息类型选择下列构造函数 |
+| `SendMessage` | 按消息类型传入对应的内容，例如 `youdu.Text(content)` 或 `youdu.Mail{...}` |
 | `SendTextMessage` | `youdu.Text(content)` |
 | `SendImageMessage` | `youdu.Image(imageID)` |
 | `SendFileMessage` | `youdu.File(fileID)` |
