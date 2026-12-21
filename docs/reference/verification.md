@@ -51,7 +51,7 @@ examples, on Go 1.26.0, 1.26.12 and 1.27.5. Treat those counts as historical.
 
 ## Reconcile the endpoint list
 
-[The manifest](../../testdata/v3-endpoints.txt) stores one row per unique
+[The manifest](../../internal/testdata/v3-endpoints.txt) stores one row per unique
 path. Each row records the HTTP method, path, service methods and test names.
 Aliases share a path with alias lookup. Group listing and filtering also
 share a path. Local ZIP parsing creates no additional request.
