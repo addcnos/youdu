@@ -14,31 +14,31 @@ type UserAttribute struct {
 }
 
 // CreateUserRequest creates an account in 1 to 20 departments. Name may be empty.
-// A nil EnableState lets the server choose the initial state.
+// A nil State lets the server choose the initial state.
 type CreateUserRequest struct {
-	UserID      string          `json:"userId"`
-	Name        string          `json:"name"`
-	Gender      int             `json:"gender"` // 0 for male, 1 for female.
-	Mobile      string          `json:"mobile,omitempty"`
-	Phone       string          `json:"phone,omitempty"`
-	Email       string          `json:"email,omitempty"`
-	Dept        []int           `json:"dept"`
-	EnableState *EnableState    `json:"enableState,omitempty"`
-	ShortCode   string          `json:"shortCode,omitempty"` // Up to 32 characters. Requires Youdu 2023.3.1.
-	Attributes  []UserAttribute `json:"attrs,omitempty"`
+	ID         string          `json:"userId"`
+	Name       string          `json:"name"`
+	Gender     int             `json:"gender"` // 0 for male, 1 for female.
+	Mobile     string          `json:"mobile,omitempty"`
+	Phone      string          `json:"phone,omitempty"`
+	Email      string          `json:"email,omitempty"`
+	DeptIDs    []int           `json:"dept"`
+	State      *UserState      `json:"enableState,omitempty"`
+	ShortCode  string          `json:"shortCode,omitempty"` // Up to 32 characters. Requires Youdu 2023.3.1.
+	Attributes []UserAttribute `json:"attrs,omitempty"`
 }
 
 // UpdateUserRequest sends only the supplied fields. A nil pointer or slice
 // omits the field. Use new("") to clear a string or new(0) to set Gender to 0.
 // A non-nil empty slice sends an explicit empty array.
 type UpdateUserRequest struct {
-	UserID     string          `json:"userId"`
+	ID         string          `json:"userId"`
 	Name       *string         `json:"name,omitempty"`
 	Gender     *int            `json:"gender,omitempty"`
 	Mobile     *string         `json:"mobile,omitempty"`
 	Phone      *string         `json:"phone,omitempty"`
 	Email      *string         `json:"email,omitempty"`
-	Dept       []int           `json:"dept,omitzero"`
+	DeptIDs    []int           `json:"dept,omitzero"`
 	ShortCode  *string         `json:"shortCode,omitempty"` // Requires Youdu 2023.3.1.
 	Attributes []UserAttribute `json:"attrs,omitzero"`
 }
@@ -53,22 +53,16 @@ type UpdatePositionRequest struct {
 	SortID   *int    `json:"sortId,omitempty"`
 }
 
-// UpdateExtensionRequest sets the needchangepwd switch. False turns it off.
-type UpdateExtensionRequest struct {
-	UserID                string
-	RequirePasswordChange bool
-}
-
 func (s *userService) Create(ctx context.Context, req CreateUserRequest, opts ...RequestOption) error {
-	if len(req.Dept) == 0 {
+	if len(req.DeptIDs) == 0 {
 		return errors.New("youdu: missing department list")
 	}
-	if req.EnableState != nil && !req.EnableState.valid() {
+	if req.State != nil && !req.State.valid() {
 		return errors.New("youdu: invalid enable state")
 	}
 	fields := UpdateUserRequest{
-		UserID: req.UserID, Name: &req.Name, Gender: &req.Gender, Mobile: &req.Mobile, Phone: &req.Phone,
-		Email: &req.Email, Dept: req.Dept, ShortCode: &req.ShortCode, Attributes: req.Attributes,
+		ID: req.ID, Name: &req.Name, Gender: &req.Gender, Mobile: &req.Mobile, Phone: &req.Phone,
+		Email: &req.Email, DeptIDs: req.DeptIDs, ShortCode: &req.ShortCode, Attributes: req.Attributes,
 	}
 	if err := fields.validate(); err != nil {
 		return err
@@ -78,7 +72,7 @@ func (s *userService) Create(ctx context.Context, req CreateUserRequest, opts ..
 
 func (s *userService) Update(ctx context.Context, req UpdateUserRequest, opts ...RequestOption) error {
 	if req.Name == nil && req.Gender == nil && req.Mobile == nil && req.Phone == nil && req.Email == nil &&
-		req.Dept == nil && req.ShortCode == nil && req.Attributes == nil {
+		req.DeptIDs == nil && req.ShortCode == nil && req.Attributes == nil {
 		return errors.New("youdu: missing user changes")
 	}
 	if err := req.validate(); err != nil {
@@ -100,16 +94,18 @@ func (s *userService) UpdatePosition(ctx context.Context, req UpdatePositionRequ
 	return s.write(ctx, "/cgi/user/positionupdate", req, opts...)
 }
 
-func (s *userService) UpdateExtension(ctx context.Context, req UpdateExtensionRequest, opts ...RequestOption) error {
-	if !validUserID(req.UserID) {
+func (s *userService) SetPasswordChangeRequired(
+	ctx context.Context, id string, required bool, opts ...RequestOption,
+) error {
+	if !validUserID(id) {
 		return errors.New("youdu: invalid user ID")
 	}
 	value := "0"
-	if req.RequirePasswordChange {
+	if required {
 		value = "1"
 	}
 	return s.write(ctx, "/cgi/user/extend/update", map[string]string{
-		userIDParam: req.UserID, "key": "needchangepwd", "value": value,
+		userIDParam: id, "key": "needchangepwd", "value": value,
 	}, opts...)
 }
 
@@ -120,7 +116,7 @@ func (s *userService) write(ctx context.Context, path string, body any, opts ...
 
 func (req UpdateUserRequest) validate() error {
 	const maxDepartments = 20
-	if !validUserID(req.UserID) {
+	if !validUserID(req.ID) {
 		return errors.New("youdu: invalid user ID")
 	}
 	if req.Gender != nil && *req.Gender != 0 && *req.Gender != 1 {
@@ -129,10 +125,10 @@ func (req UpdateUserRequest) validate() error {
 	if err := req.validateText(); err != nil {
 		return err
 	}
-	if len(req.Dept) > maxDepartments {
+	if len(req.DeptIDs) > maxDepartments {
 		return errors.New("youdu: too many departments")
 	}
-	for _, id := range req.Dept {
+	for _, id := range req.DeptIDs {
 		if id < 0 {
 			return errors.New("youdu: negative department ID")
 		}

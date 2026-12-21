@@ -95,6 +95,7 @@ func testMediaRoundTrip(t *testing.T) {
 			info, err := client.Media.Download(t.Context(), mediaID, &dst, youdu.WithUserAgent("download-agent"))
 			require.NoError(t, err)
 			require.NotNil(t, info)
+			assert.Equal(t, mediaID, info.ID)
 			assert.True(t, info.Name == mediaName)
 			assert.Equal(t, int64(size), info.Size)
 			assert.True(t, bytes.Equal(dst.Bytes(), original), "downloaded bytes differ")

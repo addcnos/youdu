@@ -3,7 +3,6 @@ package youdu
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 	"unicode/utf8"
 )
@@ -17,9 +16,10 @@ type SystemPart interface {
 func (TextContent) systemPart() {}
 func (LinkContent) systemPart() {}
 
-// SystemNotice describes a system notification. Title must contain 1 to 64
-// characters. Parts must contain at least one text or link, in display order.
-type SystemNotice struct {
+// System is a notification for the system message application.
+// Title must contain 1 to 64 characters. Supply at least one text or link in
+// display order. Do not change Parts, its elements or PopDuration during Send.
+type System struct {
 	Title string
 	Parts []SystemPart
 
@@ -34,34 +34,7 @@ type SystemNotice struct {
 	OnlyOnline bool
 }
 
-// SystemContent is a system notification accepted by [MessageService.Send].
-type SystemContent SystemNotice
-
-// System builds a notice for a client configured with the system message
-// application's ID and AES key. It copies the duration and each text or link
-// so callers can reuse the inputs. Use [ToAll] explicitly for a broadcast.
-func System(notice SystemNotice) SystemContent {
-	notice.Parts = slices.Clone(notice.Parts)
-	for i, part := range notice.Parts {
-		switch v := part.(type) {
-		case *TextContent:
-			notice.Parts[i] = clonePtr(v)
-		case *LinkContent:
-			notice.Parts[i] = clonePtr(v)
-		}
-	}
-	notice.PopDuration = clonePtr(notice.PopDuration)
-	return SystemContent(notice)
-}
-
-func clonePtr[T any](v *T) *T {
-	if v == nil {
-		return nil
-	}
-	return new(*v)
-}
-
-func (SystemContent) appMessage() {}
+func (System) appMessage() {}
 
 // SMSContent is a mobile user's reply received by the SMS gateway.
 type SMSContent struct {
@@ -69,10 +42,10 @@ type SMSContent struct {
 	Content string `json:"content"`
 }
 
-// SMS forwards an incoming reply from a phone number to Youdu recipients.
+// IncomingSMS forwards an incoming reply from a phone number to Youdu recipients.
 // Youdu truncates the reply to 600 characters. Outgoing SMS delivery uses
 // a separate application callback.
-func SMS(from, content string) SMSContent {
+func IncomingSMS(from, content string) SMSContent {
 	return SMSContent{From: from, Content: content}
 }
 
@@ -88,8 +61,9 @@ const (
 	MailUnread MailAction = "unread"
 )
 
-// MailNotice describes a new message or an unread count update.
-type MailNotice struct {
+// Mail describes a new message or an unread count update for the enterprise
+// mail application. Address it to user accounts or [ToEmails].
+type Mail struct {
 	// Action defaults to [MailNew].
 	Action MailAction
 	// SentAt is encoded as Unix seconds. A zero value uses the server's receipt time.
@@ -106,16 +80,7 @@ type MailNotice struct {
 	UnreadCount int
 }
 
-// MailContent is an enterprise mail notification accepted by [MessageService.Send].
-type MailContent MailNotice
-
-// Mail builds a notification for a client configured with the enterprise mail
-// application's ID and AES key. Address it to [ToUsers] or [ToEmails].
-func Mail(notice MailNotice) MailContent {
-	return MailContent(notice)
-}
-
-func (MailContent) appMessage() {}
+func (Mail) appMessage() {}
 
 // The server example spells the key "onliyOnline", while the parameter
 // table says "onlyOnline". Follow the example and send just one key.
@@ -129,7 +94,7 @@ type systemPayload struct {
 	Parts       []textOrLink `json:"msg"`
 }
 
-func (r *appMessageRequest) setSystem(c *SystemContent) error {
+func (r *appMessageRequest) setSystem(c *System) error {
 	if c == nil || !validMessageTitle(c.Title) {
 		return errors.New("youdu: expected a system title of 1 to 64 characters")
 	}
@@ -175,7 +140,7 @@ type mailPayload struct {
 	UnreadCount *int       `json:"unreadCount,omitempty"`
 }
 
-func (r *appMessageRequest) setMail(c *MailContent) error {
+func (r *appMessageRequest) setMail(c *Mail) error {
 	if c == nil {
 		return errors.New("youdu: missing mail notification")
 	}

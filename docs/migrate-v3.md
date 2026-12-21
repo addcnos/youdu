@@ -32,7 +32,7 @@ func sendGreeting(ctx context.Context, baseURL string, buin int, appID, aesKey, 
 	if err != nil {
 		return err
 	}
-	return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+	return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 }
 ```
 
@@ -61,7 +61,7 @@ user, err := client.Users.Get(ctx, "00123",
 if err != nil {
 	return err
 }
-return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+return client.Messages.Send(ctx, youdu.ToUser(user.ID), youdu.Text("你好"))
 ```
 
 查询使用 `lookup/1`，发送恢复 `directory/1`。账号和群 ID 按字符串传递，保留前导零。SDK 负责 URL 编码。
@@ -72,30 +72,31 @@ return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好")
 
 | 场景 | v2 | v3 |
 | --- | --- | --- |
-| [用户查询](enterprise_contacts/users.md#获取用户信息) | `GetUser`、`GetDeptUserList`、`GetDeptUserSimpleList` | `Users.Get`、`Users.List`、`Users.ListSimple` |
+| [用户查询](enterprise_contacts/users.md#获取用户信息) | `GetUser`、`GetDeptUserList`、`GetDeptUserSimpleList` | `Users.Get`、`Users.List`、`Users.ListSummaries` |
 | [用户写入](enterprise_contacts/users.md#创建用户) | `CreateUser`、`UpdateUser`、`UpdateUserPosition` | `Users.Create`、`Users.Update`、`Users.UpdatePosition` |
-| [激活状态与删除](enterprise_contacts/users.md#查询用户激活状态) | `GetUserEnableState`、`UpdateUserEnableState`、`DeleteUser`、`BatchDeleteUser` | `Users.EnableState`、`Users.SetEnableState`、`Users.Delete`、`Users.BatchDelete` |
+| [激活状态与删除](enterprise_contacts/users.md#查询用户激活状态) | `GetUserEnableState`、`UpdateUserEnableState`、`DeleteUser`、`BatchDeleteUser` | `Users.State`、`Users.SetState`、`Users.Delete`、`Users.BatchDelete` |
 | [部门查询](enterprise_contacts/departments.md) | `GetDeptList`、`GetDeptAliasList`、`GetDeptIDByAlias` | `Departments.List(ctx, id)`、`Departments.Aliases`、`Departments.IDByAlias`。根部门用 `0`。 |
 | [部门写入](enterprise_contacts/departments.md#创建部门) | `CreateDept`、`UpdateDept`、`DeleteDept` | `Departments.Create`、`Departments.Update`、`Departments.Delete` |
 | [群查询](enterprise_contacts/groups.md) | `GetGroupInfo`、`GetGroupList`、`IsGroupMember` | `Groups.Get`、`Groups.List` 或 `Groups.ListByUser`、`Groups.IsMember` |
 | [群写入](enterprise_contacts/groups.md#创建群) | `CreateGroup`、`UpdateGroup`、`DeleteGroup`、`AddGroupMember`、`DelGroupMember` | `Groups.Create`、`Groups.Rename`、`Groups.Delete`、`Groups.AddMembers`、`Groups.RemoveMembers` |
 | [单点登录](sso/README.md) | `Identify` | `SSO.Identify(ctx, token)` 返回 `*youdu.Identity`。读取 `Account` 和 `Name`，无需再解包 `userInfo`。 |
 | [会话](session_manage/README.md) | `CreateSession`、`GetSession`、`UpdateSession` | `Sessions.Create`、`Sessions.Get`、`Sessions.Update` |
-| [素材](media/README.md#从旧接口迁移) | `UploadMedia`、`SearchMedia`、`GetMedia` | `Media.Upload`、`Media.Search`、`Media.Download`。上传结果使用 `ID`，下载正文写入 `io.Writer`。 |
+| [素材](media/README.md#从旧接口迁移) | `UploadMedia`、`SearchMedia`、`GetMedia` | `Media.Upload`、`Media.Info`、`Media.Download`。均返回 `*youdu.MediaInfo`，下载正文写入 `io.Writer`。 |
 | [弹窗](enterprise_application/popWindowMessage.md#弹窗消息) | `SendPopWindowMessage` | `Messages.Popup(ctx, to, req)`，收件人单独指定。 |
 
 ### 请求与返回值
 
+- 用户资料、简表、创建和更新用户的请求以及组织快照均以 `ID` 表示用户账号。`UpdatePositionRequest` 和 `SetAuthRequest` 通过 `UserID` 引用用户。所属部门用 `DeptIDs`，各部门职务用 `Positions`。
 - 复杂请求按值传递。局部更新的可选指针字段用 `nil` 表示省略，`new("")`、`new(0)` 显式传空字符串或零。
-- 更新用户时，`UpdateUserRequest.Dept` 和 `UpdateUserRequest.Attributes` 为 `nil` 时省略，非 nil 空切片会发送 `[]`。先在目标环境确认清空效果。创建用户时，空的 `CreateUserRequest.Attributes` 会省略，且至少要指定一个部门。
+- 更新用户时，`UpdateUserRequest.DeptIDs` 和 `UpdateUserRequest.Attributes` 为 `nil` 时省略，非 nil 空切片会发送 `[]`。先在目标环境确认清空效果。创建用户时，空的 `CreateUserRequest.Attributes` 会省略，且至少要指定一个部门。
 - 更新会话时，`UpdateSessionRequest` 的 `AddMembers` 和 `RemoveMembers` 为空时都会省略。若也没提供 `Title`，SDK 会拒绝这次没有变更的请求。
-- 通讯录单条对象返回 `*T`，对象列表返回 `[]*T`。例如 `Users.Get` 返回 `*youdu.User`，`Users.ListSimple` 返回 `[]*youdu.UserSummary`。先处理 `err` 再读结果。无业务数据的调用只返回 `error`。
+- 通讯录单条对象返回 `*T`，对象列表返回 `[]*T`。例如 `Users.Get` 返回 `*youdu.User`，`Users.ListSummaries` 返回 `[]*youdu.UserSummary`。先处理 `err` 再读结果。无业务数据的调用只返回 `error`。
 - 文件输入输出流由调用方关闭。SDK 默认限制单个明文文件为 32 MiB，可通过 `WithFileLimit` 调整。上传和下载均涉及缓冲，服务端另有限制。
 
 ```go
 return client.Users.Update(ctx, youdu.UpdateUserRequest{
-	UserID: "00123",
-	Phone:  new(""), // 显式清空座机号码，未指定的字段保持不变
+	ID:    "00123",
+	Phone: new(""), // 显式清空座机号码，未指定的字段保持不变
 })
 ```
 
@@ -107,7 +108,7 @@ return client.Users.Update(ctx, youdu.UpdateUserRequest{
 | --- | --- |
 | `SendTextMessage`、`SendImageMessage`、`SendFileMessage` | `Text`、`Image`、`File` |
 | `SendLinkMessage`、`SendMpNewsMessage`、`SendExLinkMessage`、`SendSysMessage` | `Link`、`News`、`ExternalLinks`、`System` |
-| `SendTextSessionMessage`、`SendImageSessionMessage`、`SendFileSessionMessage` | `Text`、`Image`、`SessionFile`。会话文件还需名称和字节数。 |
+| `SendTextSessionMessage`、`SendImageSessionMessage`、`SendFileSessionMessage` | `Text`、`Image`、`SessionFile`。上传文件后可直接使用 `media.SessionFile()`。 |
 | `SendVoiceSessionMessage`、`SendVideoSessionMessage` | `Voice`、`Video` |
 
 [应用消息](enterprise_application/enterpriseMessage.md#从旧版迁移)使用 `ToUser`、`ToUsers` 或 `ToDepartments`，只有显式 `ToAll()` 才选择全员。空名单和部门 ID `0` 会报错。[会话消息](session_message/sendSessionMessage.md#从旧接口迁移)使用 `Direct(account)` 或 `InSession(sessionID)`，并单独传入发送人。
@@ -126,7 +127,7 @@ return err
 ```
 
 - 默认客户端最多重试一次明确可重放的查询。发送、删除、认证等操作不自动重发。写入后超时请先核对结果，避免重复投递。
-- `WithRetryPolicy` 只调整允许重试的调用。注入 `WithHTTPClient` 后，重试和重定向由该 HTTP 客户端控制，包括直接传入 `NewRetryableHTTPClient()` 的情况。检查其对写请求的处理。
+- `WithoutRetries()` 关闭 SDK 的重试，`WithRetryPolicy` 只调整允许重试的调用。两者同时传入时，最后一个生效。注入 `WithHTTPClient` 后，重试和重定向由该 HTTP 客户端控制，包括直接传入 `NewRetryableHTTPClient()` 的情况。检查其对写请求的处理。
 - 内置凭证按客户端缓存，同一应用客户端的并发刷新会合并。`100001` 和 `100002` 使被拒绝的旧凭证失效。安全查询与传输故障共用一次重试预算，写请求直接返回错误。
 - `WithTokenProvider` 完整替换取值与缓存。按 `TokenKey{BaseURL, Buin, AppID}` 隔离，用并发安全的 `Token` 和 `Invalidate` 实现共享。仅清除仍与被拒绝值相同的令牌。详见[凭证接口](../token.go)和[重试规则](../README.md#retry-behavior)。
 

@@ -50,6 +50,33 @@ func TestRetryPolicy(t *testing.T) {
 	})
 }
 
+func TestWithoutRetries(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		options  []Option
+		attempts int32
+	}{
+		{"disabled", []Option{WithoutRetries()}, 1},
+		{"disable previous policy", []Option{WithRetryPolicy(alwaysRetry), WithoutRetries()}, 1},
+		{"replace disabled policy", []Option{WithoutRetries(), WithRetryPolicy(alwaysRetry)}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.Header().Set("Retry-After", "0")
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}))
+			t.Cleanup(server.Close)
+			c := retryClient(t, server.URL, tc.options...)
+			user, err := c.Users.Get(t.Context(), "alice")
+			require.Error(t, err)
+			assert.Nil(t, user)
+			assert.Equal(t, tc.attempts, calls.Load())
+		})
+	}
+}
+
 func retryQuery() operation {
 	return operation{
 		method: http.MethodGet, path: "/cgi/user/get", replayable: true,
@@ -282,7 +309,7 @@ func testRetryOperations(t *testing.T) {
 
 	user, err := c.Users.Get(t.Context(), "alice")
 	require.NoError(t, err)
-	assert.Equal(t, "alice", user.UserID)
+	assert.Equal(t, "alice", user.ID)
 	err = c.Departments.Delete(t.Context(), 12)
 	var apiErr *Error
 	require.ErrorAs(t, err, &apiErr)

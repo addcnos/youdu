@@ -40,7 +40,7 @@ func TestReplaceAll(t *testing.T) {
 	t.Run("explicitly empty department export", func(t *testing.T) {
 		req := minimalSnapshot()
 		req.Departments = []youdu.DepartmentSnapshot{}
-		req.Users[0].Dept = []int{99}
+		req.Users[0].DeptIDs = []int{99}
 		id, err := invalidDirectoryClient(t).Organization.ReplaceAll(t.Context(), req)
 		require.Error(t, err)
 		assert.Empty(t, id)
@@ -88,7 +88,7 @@ func TestReplaceAll(t *testing.T) {
 }
 
 func minimalSnapshot() youdu.ReplaceAllRequest {
-	return youdu.ReplaceAllRequest{Users: []youdu.UserSnapshot{{UserID: account, Dept: []int{0}}}}
+	return youdu.ReplaceAllRequest{Users: []youdu.UserSnapshot{{ID: account, DeptIDs: []int{0}}}}
 }
 
 func minimalPayload() map[string]any {
@@ -106,8 +106,8 @@ func testSnapshot(t *testing.T) {
 			{ID: 10, Name: "三组", ParentID: 7},
 		},
 		Users: []youdu.UserSnapshot{{
-			UserID: account, Name: "李", Gender: 1, Mobile: "0123", Phone: "0456", Email: "user@example.invalid",
-			Dept: []int{7, 8}, DeptDetail: []youdu.DeptDetail{{DeptID: 8, Position: "工程师", Weight: 1, SortID: 3}},
+			ID: account, Name: "李", Gender: 1, Mobile: "0123", Phone: "0456", Email: "user@example.invalid",
+			DeptIDs: []int{7, 8}, Positions: []youdu.DeptPosition{{DeptID: 8, Position: "工程师", Weight: 1, SortID: 3}},
 			AuthType: new(youdu.AuthLocal), PasswordHash: sampleHash,
 		}},
 		Callback: &youdu.OrganizationCallback{URL: callbackURL, Token: callbackToken},
@@ -158,15 +158,15 @@ func testInvalidSnapshots(t *testing.T) {
 		reject(req)
 	}
 	for _, u := range []youdu.UserSnapshot{
-		{Dept: []int{0}},
-		{UserID: account},
-		{UserID: account, Dept: []int{99}},
-		{UserID: account, Dept: []int{0}, Gender: 2},
-		{UserID: account, Dept: []int{0, 0}},
-		{UserID: account, Dept: []int{0}, DeptDetail: []youdu.DeptDetail{{DeptID: 9}}},
-		{UserID: account, Dept: []int{0}, AuthType: new(youdu.AuthType(1))},
-		{UserID: account, Dept: []int{0}, PasswordHash: " "},
-		{UserID: account, Dept: []int{0}, Name: strings.Repeat("李", 65)},
+		{DeptIDs: []int{0}},
+		{ID: account},
+		{ID: account, DeptIDs: []int{99}},
+		{ID: account, DeptIDs: []int{0}, Gender: 2},
+		{ID: account, DeptIDs: []int{0, 0}},
+		{ID: account, DeptIDs: []int{0}, Positions: []youdu.DeptPosition{{DeptID: 9}}},
+		{ID: account, DeptIDs: []int{0}, AuthType: new(youdu.AuthType(1))},
+		{ID: account, DeptIDs: []int{0}, PasswordHash: " "},
+		{ID: account, DeptIDs: []int{0}, Name: strings.Repeat("李", 65)},
 	} {
 		req := minimalSnapshot()
 		req.Departments = []youdu.DepartmentSnapshot{{ID: 7, Name: deptName}}
@@ -176,7 +176,7 @@ func testInvalidSnapshots(t *testing.T) {
 	req := minimalSnapshot()
 	req.Users = append(req.Users, req.Users[0])
 	reject(req)
-	req.Users[1].UserID = "0002"
+	req.Users[1].ID = "0002"
 	req.Users[0].Mobile, req.Users[1].Mobile = "123", "123"
 	reject(req)
 	for _, cb := range []youdu.OrganizationCallback{

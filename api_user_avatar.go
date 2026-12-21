@@ -19,6 +19,12 @@ const (
 	AvatarSmall AvatarSize = 1
 )
 
+// AvatarUpload prepares an avatar for [UserService.SetAvatar] without a file
+// name or known length. Use [UploadFile.WithSize] to check a known length.
+func AvatarUpload(reader io.Reader) UploadFile {
+	return UploadFile{Reader: reader, Size: -1}
+}
+
 func (s *userService) SetAvatar(ctx context.Context, id string, file UploadFile, opts ...RequestOption) error {
 	if !validUserID(id) || missingStream(file.Reader) {
 		return errors.New("youdu: avatar upload requires a user ID and reader")

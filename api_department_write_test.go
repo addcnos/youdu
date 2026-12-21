@@ -77,7 +77,7 @@ func TestDepartmentWrite(t *testing.T) {
 	t.Run("sort behind or first", func(t *testing.T) {
 		for _, behind := range []int{1001, 0} {
 			c := directoryPost(t, deptSortPath, map[string]any{"id": 1000, behindKey: behind}, messageOK)
-			require.NoError(t, c.Departments.Sort(t.Context(), 1000, behind))
+			require.NoError(t, c.Departments.MoveAfter(t.Context(), 1000, behind))
 		}
 	})
 	t.Run("delete lost reply", func(t *testing.T) {
@@ -94,7 +94,7 @@ func TestDepartmentWrite(t *testing.T) {
 	t.Run("no replay on token error", func(t *testing.T) {
 		c := directoryPost(t, deptSortPath, map[string]any{"id": 1, behindKey: 0}, mediaTokenError)
 		var apiErr *youdu.Error
-		require.ErrorAs(t, c.Departments.Sort(t.Context(), 1, 0), &apiErr)
+		require.ErrorAs(t, c.Departments.MoveAfter(t.Context(), 1, 0), &apiErr)
 	})
 }
 
@@ -123,7 +123,7 @@ func testInvalidDepartmentWrites(t *testing.T) {
 		assert.Error(t, d.Update(ctx, req))
 	}
 	assert.Error(t, d.Delete(ctx, 0))
-	assert.Error(t, d.Sort(ctx, 0, 1))
-	assert.Error(t, d.Sort(ctx, 1, -1))
-	assert.Error(t, d.Sort(ctx, 7, 7))
+	assert.Error(t, d.MoveAfter(ctx, 0, 1))
+	assert.Error(t, d.MoveAfter(ctx, 1, -1))
+	assert.Error(t, d.MoveAfter(ctx, 7, 7))
 }

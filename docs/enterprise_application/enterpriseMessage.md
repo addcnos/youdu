@@ -109,7 +109,7 @@ systemClient, err := youdu.NewClient(baseURL, buin, systemAppID, systemAESKey)
 if err != nil {
     return err
 }
-notice := youdu.SystemNotice{
+notice := youdu.System{
     Title: "维护通知",
     Parts: []youdu.SystemPart{
         youdu.Text("今晚 22 点开始维护。"),
@@ -117,19 +117,20 @@ notice := youdu.SystemNotice{
     },
     PopDuration: new(6),
 }
-return systemClient.Messages.Send(ctx, youdu.ToUser("10001"), youdu.System(notice))
+return systemClient.Messages.Send(ctx, youdu.ToUser("10001"), notice)
 ```
 
+`System` 直接引用传入的切片和指针。发送完成前，请勿修改 `Parts`、其中的元素或 `PopDuration`。
 `PopDuration` 表示弹窗显示秒数。省略时不发送该字段，`new(0)` 或负数表示不自动关闭。
 
 **全员通知**需要显式传入 `youdu.ToAll()`。默认包含离线成员，设置
 `OnlyOnline: true` 可请求仅通知在线成员。指定用户或部门时不能启用该选项。
 
 ```go
-online := youdu.System(youdu.SystemNotice{
+online := youdu.System{
     Title: "维护提醒", OnlyOnline: true,
     Parts: []youdu.SystemPart{youdu.Text("请保存当前工作。")},
-})
+}
 return systemClient.Messages.Send(ctx, youdu.ToAll(), online)
 ```
 
@@ -142,7 +143,7 @@ return systemClient.Messages.Send(ctx, youdu.ToAll(), online)
 正文支持表情，有度文档规定超过 600 个字符的部分由服务端截取。
 
 ```go
-reply := youdu.SMS(from, "已收到，谢谢")
+reply := youdu.IncomingSMS(from, "已收到，谢谢")
 return smsClient.Messages.Send(ctx, youdu.ToUser("10001"), reply)
 ```
 
@@ -159,9 +160,9 @@ mailClient, err := youdu.NewClient(baseURL, buin, mailAppID, mailAESKey)
 if err != nil {
     return err
 }
-notice := youdu.Mail(youdu.MailNotice{
+notice := youdu.Mail{
     Action: youdu.MailNew, Subject: "本周简报", FromEmail: "editor@example.org",
-})
+}
 return mailClient.Messages.Send(ctx, youdu.ToEmails("reader@example.org"), notice)
 ```
 
@@ -172,7 +173,7 @@ return mailClient.Messages.Send(ctx, youdu.ToEmails("reader@example.org"), notic
 更新未读总数时使用 `MailUnread`，不传主题、发件人或链接。未读数须为非负整数，传入 0 可清零。
 
 ```go
-clearUnread := youdu.Mail(youdu.MailNotice{Action: youdu.MailUnread, UnreadCount: 0})
+clearUnread := youdu.Mail{Action: youdu.MailUnread, UnreadCount: 0}
 return mailClient.Messages.Send(ctx, youdu.ToUser("10001"), clearUnread)
 ```
 
@@ -190,7 +191,7 @@ return mailClient.Messages.Send(ctx, youdu.ToUser("10001"), clearUnread)
 | `SendLinkMessage` | `youdu.Link(title, url)`，原 `action=1` 时追加 `.WithSSO()` |
 | `SendMpNewsMessage` | `youdu.News(articles...)`，用 `Article.ShowCover` 控制正文封面 |
 | `SendExLinkMessage` | `youdu.ExternalLinks(links...)` |
-| `SendSysMessage` | `youdu.System(notice)`，用 `SystemNotice.Parts` 按顺序传入 `Text` 和 `Link` |
+| `SendSysMessage` | `youdu.System{...}`，用 `System.Parts` 按顺序传入 `Text` 和 `Link` |
 
 `Messages.Send` 只返回 `error`。业务失败时可用 `errors.As` 提取 `*youdu.Error`。网络中断时消息可能已经送达，
 请先核对结果再决定是否重发。SDK 默认只发送一次，注入 HTTP 客户端时请检查其重试策略。

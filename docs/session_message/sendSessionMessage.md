@@ -28,7 +28,17 @@ return client.Sessions.Send(ctx, "10001", youdu.InSession(session.ID), youdu.Ima
 ### 文件消息
 
 会话文件需要传入素材 ID、文件名和实际字节数。大小使用 `int64`，不能为负数，0 会原样发送。
-应用消息仍使用 `youdu.File(fileID)`。
+刚上传普通文件时，可以从上传结果直接构造会话消息，无需再向服务端查询文件名和大小。
+
+```go
+media, err := client.Media.Upload(ctx, youdu.FileUpload("会议记录.pdf", src))
+if err != nil {
+    return err
+}
+return client.Sessions.Send(ctx, "10001", youdu.InSession(session.ID), media.SessionFile())
+```
+
+已有文件信息时仍可使用 `youdu.SessionFile`。应用消息使用 `youdu.File(fileID)`。
 
 ```go
 file := youdu.SessionFile(fileID, "会议记录.pdf", 123456)

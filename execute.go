@@ -97,19 +97,6 @@ func (c *Client) encodeStandard(req *http.Request, in any) error {
 	return setJSONBody(req, data)
 }
 
-func (c *Client) encodeUpload(req *http.Request, in any) error {
-	upload, ok := in.(UploadMediaRequest)
-	if !ok {
-		return errors.New("youdu: expected media upload")
-	}
-	file := upload.File
-	data, err := protocol.ReadFile(req.Context(), file.Reader, file.Size, c.config.fileLimit)
-	if err != nil {
-		return err
-	}
-	return protocol.EncodeUpload(req, c.codec, c.config.buin, c.config.appID, string(upload.Type), file.Name, data)
-}
-
 func (c *Client) encodeNotice(req *http.Request, in any) error {
 	data, err := protocol.EncodeNotice(c.codec, c.config.appID, in)
 	if err != nil {

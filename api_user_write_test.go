@@ -58,13 +58,13 @@ func TestUsersWrite(t *testing.T) {
 		c := userPostClient(t, "create", map[string]any{
 			userIDField: account, nameKey: "", genderKey: 0, deptKey: []int{0},
 		}, messageOK)
-		require.NoError(t, c.Users.Create(t.Context(), youdu.CreateUserRequest{UserID: account, Dept: []int{0}}))
+		require.NoError(t, c.Users.Create(t.Context(), youdu.CreateUserRequest{ID: account, DeptIDs: []int{0}}))
 	})
 	t.Run("create", testCreateUser)
 	t.Run("partial update", func(t *testing.T) {
 		c := userPostClient(t, "update", map[string]any{userIDField: account, nameKey: "", genderKey: 0}, messageOK)
 		require.NoError(t, c.Users.Update(t.Context(), youdu.UpdateUserRequest{
-			UserID: account, Name: new(""), Gender: new(0),
+			ID: account, Name: new(""), Gender: new(0),
 		}))
 	})
 	t.Run("contacts and custom fields", func(t *testing.T) {
@@ -73,14 +73,14 @@ func TestUsersWrite(t *testing.T) {
 			attrsKey: []map[string]string{{nameKey: "岗位", valueKey: ""}},
 		}, messageOK)
 		require.NoError(t, c.Users.Update(t.Context(), youdu.UpdateUserRequest{
-			UserID: account, Phone: new(""), Mobile: new(""), Email: new(""), ShortCode: new(""), Dept: []int{7},
+			ID: account, Phone: new(""), Mobile: new(""), Email: new(""), ShortCode: new(""), DeptIDs: []int{7},
 			Attributes: []youdu.UserAttribute{{Name: "岗位"}},
 		}))
 	})
 	t.Run("explicit empty lists", func(t *testing.T) {
 		c := userPostClient(t, "update", map[string]any{userIDField: account, deptKey: []int{}, attrsKey: []any{}}, messageOK)
 		require.NoError(t, c.Users.Update(t.Context(), youdu.UpdateUserRequest{
-			UserID: account, Dept: []int{}, Attributes: []youdu.UserAttribute{},
+			ID: account, DeptIDs: []int{}, Attributes: []youdu.UserAttribute{},
 		}))
 	})
 	t.Run("position", func(t *testing.T) {
@@ -102,9 +102,7 @@ func TestUsersWrite(t *testing.T) {
 			c := userPostClient(t, "extend/update", map[string]any{
 				userIDField: account, "key": changePassword, valueKey: value,
 			}, messageOK)
-			require.NoError(t, c.Users.UpdateExtension(t.Context(), youdu.UpdateExtensionRequest{
-				UserID: account, RequirePasswordChange: value == "1",
-			}))
+			require.NoError(t, c.Users.SetPasswordChangeRequired(t.Context(), account, value == "1"))
 		})
 	}
 	t.Run("invalid input", testInvalidUserWrites)
@@ -112,7 +110,7 @@ func TestUsersWrite(t *testing.T) {
 	t.Run("business error", func(t *testing.T) {
 		want := map[string]any{userIDField: account, genderKey: 0}
 		c := userPostClient(t, "update", want, `{"errcode":404,"errmsg":"unknown"}`)
-		err := c.Users.Update(t.Context(), youdu.UpdateUserRequest{UserID: account, Gender: new(0)})
+		err := c.Users.Update(t.Context(), youdu.UpdateUserRequest{ID: account, Gender: new(0)})
 		var apiErr *youdu.Error
 		require.ErrorAs(t, err, &apiErr)
 		assert.Equal(t, 404, apiErr.Code)
@@ -132,8 +130,8 @@ func testCreateUser(t *testing.T) {
 		attrsKey: []map[string]string{{nameKey: "岗位", valueKey: "研发"}},
 	}, messageOK)
 	require.NoError(t, c.Users.Create(t.Context(), youdu.CreateUserRequest{
-		UserID: id, Name: id, Gender: 1, Dept: dept, Mobile: "123", Phone: "456", Email: "a@example.org",
-		ShortCode: code, EnableState: new(youdu.EnableUnactivatedState),
+		ID: id, Name: id, Gender: 1, DeptIDs: dept, Mobile: "123", Phone: "456", Email: "a@example.org",
+		ShortCode: code, State: new(youdu.UserUnactivated),
 		Attributes: []youdu.UserAttribute{{Name: "岗位", Value: "研发"}},
 	}))
 }
@@ -142,33 +140,33 @@ func testInvalidUserWrites(t *testing.T) {
 	users := offlineUsers(t)
 	ctx := t.Context()
 	for _, req := range []youdu.CreateUserRequest{
-		{UserID: account},
-		{Dept: []int{1}},
-		{UserID: account, Dept: make([]int, 21)},
-		{UserID: account, Gender: -1, Dept: []int{1}},
-		{UserID: account, EnableState: new(youdu.EnableState(2)), Dept: []int{1}},
-		{UserID: account, Dept: []int{1}, ShortCode: strings.Repeat("号", 33)},
+		{ID: account},
+		{DeptIDs: []int{1}},
+		{ID: account, DeptIDs: make([]int, 21)},
+		{ID: account, Gender: -1, DeptIDs: []int{1}},
+		{ID: account, State: new(youdu.UserState(2)), DeptIDs: []int{1}},
+		{ID: account, DeptIDs: []int{1}, ShortCode: strings.Repeat("号", 33)},
 	} {
 		assert.Error(t, users.Create(ctx, req))
 	}
 	for _, req := range []youdu.UpdateUserRequest{
-		{UserID: account},
-		{UserID: "one|two", Name: new("")},
-		{UserID: strings.Repeat("a", 65), Gender: new(0)},
-		{UserID: account, Name: new(strings.Repeat("人", 65))},
-		{UserID: account, Email: new(strings.Repeat("x", 65))},
-		{UserID: account, Dept: make([]int, 21)},
-		{UserID: account, Dept: []int{-1}},
-		{UserID: account, ShortCode: new(strings.Repeat("a", 33))},
-		{UserID: account, Gender: new(2)},
-		{UserID: account, Attributes: []youdu.UserAttribute{{Name: " "}}},
-		{UserID: account, Phone: new("\xff")},
+		{ID: account},
+		{ID: "one|two", Name: new("")},
+		{ID: strings.Repeat("a", 65), Gender: new(0)},
+		{ID: account, Name: new(strings.Repeat("人", 65))},
+		{ID: account, Email: new(strings.Repeat("x", 65))},
+		{ID: account, DeptIDs: make([]int, 21)},
+		{ID: account, DeptIDs: []int{-1}},
+		{ID: account, ShortCode: new(strings.Repeat("a", 33))},
+		{ID: account, Gender: new(2)},
+		{ID: account, Attributes: []youdu.UserAttribute{{Name: " "}}},
+		{ID: account, Phone: new("\xff")},
 	} {
 		assert.Error(t, users.Update(ctx, req))
 	}
 	assert.Error(t, users.UpdatePosition(ctx, youdu.UpdatePositionRequest{UserID: account, DeptID: 7}))
 	assert.Error(t, users.UpdatePosition(ctx, youdu.UpdatePositionRequest{UserID: account, DeptID: -1, Weight: new(0)}))
-	assert.Error(t, users.UpdateExtension(ctx, youdu.UpdateExtensionRequest{}))
+	assert.Error(t, users.SetPasswordChangeRequired(ctx, "", true))
 }
 
 func testUserWriteFailures(t *testing.T) {
@@ -181,9 +179,9 @@ func testUserWriteFailures(t *testing.T) {
 	}), youdu.WithTokenProvider(&messageProvider{}))
 	ctx := t.Context()
 	opt := youdu.WithRequestHeader(userHeader, "write")
-	assert.Error(t, c.Users.Create(ctx, youdu.CreateUserRequest{UserID: account, Dept: []int{7}}, opt))
-	assert.Error(t, c.Users.Update(ctx, youdu.UpdateUserRequest{UserID: account, Gender: new(0)}, opt))
+	assert.Error(t, c.Users.Create(ctx, youdu.CreateUserRequest{ID: account, DeptIDs: []int{7}}, opt))
+	assert.Error(t, c.Users.Update(ctx, youdu.UpdateUserRequest{ID: account, Gender: new(0)}, opt))
 	assert.Error(t, c.Users.UpdatePosition(ctx, youdu.UpdatePositionRequest{UserID: account, Weight: new(0)}, opt))
-	assert.Error(t, c.Users.UpdateExtension(ctx, youdu.UpdateExtensionRequest{UserID: account}, opt))
+	assert.Error(t, c.Users.SetPasswordChangeRequired(ctx, account, false, opt))
 	assert.EqualValues(t, 4, calls.Load())
 }

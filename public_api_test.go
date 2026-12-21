@@ -34,7 +34,7 @@ func TestPublicAPI(t *testing.T) {
 		var _ interface {
 			Get(context.Context, string, ...youdu.RequestOption) (*youdu.User, error)
 			List(context.Context, int, ...youdu.RequestOption) ([]*youdu.User, error)
-			ListSimple(context.Context, int, ...youdu.RequestOption) ([]*youdu.UserSummary, error)
+			ListSummaries(context.Context, int, ...youdu.RequestOption) ([]*youdu.UserSummary, error)
 		} = client.Users
 		var _ interface {
 			Send(context.Context, youdu.Recipient, youdu.AppMessage, ...youdu.RequestOption) error
@@ -48,8 +48,8 @@ func TestPublicAPI(t *testing.T) {
 		user, err := client.Users.Get(t.Context(), account)
 		require.NoError(t, err)
 		require.NotNil(t, user)
-		assert.Equal(t, account, user.UserID)
-		require.NoError(t, client.Messages.Send(t.Context(), youdu.ToUser(user.UserID), youdu.Text(greeting)))
+		assert.Equal(t, account, user.ID)
+		require.NoError(t, client.Messages.Send(t.Context(), youdu.ToUser(user.ID), youdu.Text(greeting)))
 	})
 
 	t.Run("client and request options", func(t *testing.T) {
@@ -58,7 +58,7 @@ func TestPublicAPI(t *testing.T) {
 		user, err := custom.Users.Get(t.Context(), account, youdu.WithRequestHeader("X-Request-ID", "lookup"))
 		require.NoError(t, err)
 		require.NotNil(t, user)
-		require.NoError(t, custom.Messages.Send(t.Context(), youdu.ToUser(user.UserID), youdu.Text(greeting),
+		require.NoError(t, custom.Messages.Send(t.Context(), youdu.ToUser(user.ID), youdu.Text(greeting),
 			youdu.WithUserAgent("request/1")))
 	})
 

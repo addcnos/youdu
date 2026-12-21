@@ -74,7 +74,7 @@ func testSessionPayloads(t *testing.T) {
 				require.NoError(t, json.Unmarshal([]byte(tc.want), &want))
 				want[target.field] = target.id
 				want["sender"] = sessionSender
-				t.Run(want["msgType"].(string), func(t *testing.T) {
+				t.Run(want[msgTypeField].(string), func(t *testing.T) {
 					checkSessionSend(t, target.to, tc.body, want)
 				})
 			}
@@ -116,7 +116,9 @@ func testSessionTypes(t *testing.T) {
 	// A file in an application message needs only a media ID.
 	for _, body := range []youdu.AppMessage{
 		youdu.File(sessionFileID), youdu.Link("session link", portalURL), youdu.News(), youdu.ExternalLinks(),
-		youdu.System(youdu.SystemNotice{}), youdu.SMS(account, greeting), youdu.Mail(youdu.MailNotice{}),
+		youdu.System{},
+		youdu.IncomingSMS(account, greeting),
+		youdu.Mail{},
 	} {
 		_, ok := body.(youdu.SessionMessage)
 		assert.False(t, ok, "%T must be application-only", body)

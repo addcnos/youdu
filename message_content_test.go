@@ -80,7 +80,7 @@ func TestAppContent(t *testing.T) {
 				sends.Add(1)
 				assert.True(t, r.URL.RawQuery == "accessToken=sample-1", "unexpected authentication")
 				assert.Equal(t, "once", r.Header.Get("X-Request-ID"))
-				checkMessage(t, r, map[string]any{"toDept": "7|9", "msgType": tc.kind, tc.kind: content})
+				checkMessage(t, r, map[string]any{"toDept": "7|9", msgTypeField: tc.kind, tc.kind: content})
 				_, _ = io.WriteString(w, messageOK)
 			}), youdu.WithTokenProvider(&messageProvider{}))
 			err := client.Messages.Send(t.Context(), youdu.ToDepartments(7, 9), tc.body,

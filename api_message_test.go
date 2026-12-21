@@ -23,11 +23,12 @@ import (
 )
 
 const (
-	messageApp  = "message-app"
-	messagePath = "/proxy/cgi/msg/send"
-	messageOK   = `{"errcode":0,"errmsg":"ok"}`
-	greeting    = "你好"
-	account     = "10001"
+	messageApp   = "message-app"
+	msgTypeField = "msgType"
+	messagePath  = "/proxy/cgi/msg/send"
+	messageOK    = `{"errcode":0,"errmsg":"ok"}`
+	greeting     = "你好"
+	account      = "10001"
 )
 
 func messageKey() string { return base64.StdEncoding.EncodeToString(make([]byte, 32)) }
@@ -84,7 +85,7 @@ func newMessageClient(t *testing.T, h http.Handler, opts ...youdu.Option) *youdu
 
 func checkText(t *testing.T, r *http.Request, users, depts, content string) {
 	t.Helper()
-	want := map[string]any{"msgType": "text", "text": map[string]string{"content": content}}
+	want := map[string]any{msgTypeField: "text", "text": map[string]string{"content": content}}
 	if users != "" {
 		want["toUser"] = users
 	}
