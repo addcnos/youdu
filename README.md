@@ -2,22 +2,65 @@
     <img src="logo.png" width="240">
     <p>Youdu Go SDK</p>
     <p>
-        <a target="_blank" href="https://github.com/addcnos/youdu/actions/workflows/lint.yml"><img src="https://github.com/addcnos/youdu/actions/workflows/lint.yml/badge.svg" alt="Lint"></a>
-        <a target="_blank" href="https://pkg.go.dev/github.com/addcnos/youdu/v2"><img src="https://pkg.go.dev/badge/github.com/addcnos/youdu/v2" alt="GoDoc"></a>
+        <a target="_blank" href="https://github.com/addcnos/youdu/actions/workflows/lint.yml"><img src="https://github.com/addcnos/youdu/actions/workflows/lint.yml/badge.svg?branch=3.x" alt="Lint"></a>
         <a target="_blank" href="https://goreportcard.com/report/github.com/addcnos/youdu"><img src="https://goreportcard.com/badge/github.com/addcnos/youdu" alt="Go Report Card"></a>
-        <img src="https://img.shields.io/badge/Language-Golang-blue.svg" alt="Language">
+        <img src="https://img.shields.io/badge/Go-1.26.0%2B-blue.svg" alt="Go 1.26.0+">
         <a target="_blank" href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-brightgreen.svg" alt="MIT license"></a>
     </p>
-    <p>🚀 Youdu SDK is a Go package that provides API implementation related to <a href="https://youdu.cn/doc#41" target="_blank">Youdu IM</a></p>
+    <p>Go SDK for the <a href="https://youdu.cn/doc#41-135">Youdu server API</a></p>
 </div>
-
 
 ## v3 client (in development)
 
-On the `3.x` branch, import `github.com/addcnos/youdu/v3`. The minimal call is
-`youdu.NewClient(baseURL, buin, appID, aesKey)`. Use the HTTP or HTTPS server URL
-(including any reverse proxy path), enterprise ID, application ID and Base64-encoded
-AES key. The constructor validates these settings without making a network request.
+**Go 1.26.0 or later** · [Guides](docs/README.md) · [API coverage](feature.md) · [Migrate from v2](docs/migrate-v3.md) · [Verification and limitations](docs/verification-v3.md)
+
+To try the development branch in a Go module, run
+
+```sh
+go get github.com/addcnos/youdu/v3@3.x
+```
+
+For existing v2 applications, use the [2.x documentation](https://github.com/addcnos/youdu/tree/2.x/docs).
+The v3 API includes breaking changes.
+
+### Look up an account and send a greeting
+
+Pass the HTTP or HTTPS server URL (including any reverse proxy path), enterprise ID,
+application ID and Base64 AES key. Keep account IDs as strings to preserve leading zeros.
+
+```go
+package example
+
+import (
+	"context"
+
+	"github.com/addcnos/youdu/v3"
+)
+
+func sendGreeting(ctx context.Context, baseURL string, buin int, appID, aesKey, account string) error {
+	client, err := youdu.NewClient(baseURL, buin, appID, aesKey)
+	if err != nil {
+		return err
+	}
+	user, err := client.Users.Get(ctx, account)
+	if err != nil {
+		return err
+	}
+	return client.Messages.Send(ctx, youdu.ToUser(user.UserID), youdu.Text("你好"))
+}
+```
+
+Run the [same example](example_migration_test.go) against a local test server from the repository root.
+
+```sh
+go test -count=1 -run '^TestMigrationExample$' .
+```
+
+For a long-running service, create one client per application at startup and reuse
+it across requests. Construction validates settings locally. Supply a context with
+a deadline for each call.
+
+### Client options
 
 The default client shares a connection pool and retries a safe query at most
 once. To disable retries, supply a policy that returns false.
@@ -34,9 +77,7 @@ if err != nil {
 }
 ```
 
-Pass the application ID and Base64 key directly to `NewClient`. It handles
-request encryption and response decryption internally. The v2 `Config`,
-`NewEncryptor`, `NewEncryptorWithConfig` and `WithEncryptor` are gone.
+The client handles request encryption and response decryption internally.
 For incoming events, use [`callback.New`](docs/callback/README.md).
 
 ### Look up users
@@ -338,61 +379,10 @@ the appropriate status or encrypted result. See the
 [callback guide](docs/callback/README.md) for limits, SMS reports and
 migration from `NewReceive`.
 
-## Getting Started (v2)
-
-[Features](./feature.md)
-
-### Installation
-
-```bash
-go get github.com/addcnos/youdu/v2
-```
-   
-### Usage
-
-Please refer to the [Documentation](./docs)
-
-```go
-package main
-
-import (
-	"context"
-	"fmt"
-	"net/http"
-	"time"
-
-	"github.com/addcnos/youdu/v2"
-)
-
-func main() {
-	client := youdu.NewClient(&youdu.Config{
-		Addr:   "http://examaple",
-		Buin:   111222333,
-		AppID:  "111222333",
-		AesKey: "111333445",
-	}, youdu.WithHTTPClient(&http.Client{
-		Timeout: 3 * time.Second,
-	}))
-
-	resp, err := client.SendTextMessage(context.Background(), youdu.TextMessageRequest{
-		ToUser:  "11111",
-		MsgType: youdu.MsgTypeText,
-		Text: youdu.MessageText{
-			Content: "hello",
-		},
-	})
-	if err != nil {
-		panic(err)
-	}
-
-	fmt.Println(resp)
-}
-
-```
-
 ## Contributing
 
-Very welcome to join us! Raise an [Issue](https://github.com/addcnos/youdu/issues/new) or submit a [Pull Request](https://github.com/addcnos/youdu/compare).
+Run `go test -race ./...` and `make lint` before opening a pull request against
+`3.x`. Tests use synthetic data and local servers.
 
 [![](https://contributors-img.web.app/image?repo=addcnos/youdu)](https://github.com/addcnos/youdu/graphs/contributors)
 
