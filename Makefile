@@ -1,20 +1,26 @@
 GO ?= go
-GOLANGCI_LINT ?= $(GO) tool -modfile=internal/tools/go.mod golangci-lint
+GOLANGCI_LINT ?= $(GO) tool -modfile="$(CURDIR)/internal/tools/go.mod" golangci-lint
 
-.PHONY: lint lint-fix check-mod go-mod-tidy test test-coverage check-clean-work
+ALL_GO_MOD_DIRS := $(shell find . \
+	\( -path '*/.*' -o -name vendor -o -name testdata \) -prune -o \
+	-type f -name go.mod -exec dirname {} \; | sort)
 
-lint lint-fix: go-mod-tidy
-	$(GOLANGCI_LINT) config verify
-	$(GOLANGCI_LINT) run $(LINT_FLAGS) $(ARGS)
+.PHONY: lint lint-fix lint-config check-mod go-mod-tidy test test-coverage check-clean-work
 
+lint lint-fix: $(ALL_GO_MOD_DIRS:%=lint/%)
 lint-fix: LINT_FLAGS := --fix
 
-check-mod:
-	$(GO) mod tidy -diff
+lint/%: lint-config
+	cd "$*" && $(GOLANGCI_LINT) run --allow-serial-runners $(LINT_FLAGS) $(if $(filter .,$*),$(ARGS))
 
-go-mod-tidy:
-	$(GO) mod tidy
-	$(GO) -C internal/tools mod tidy
+lint-config: go-mod-tidy
+	$(GOLANGCI_LINT) config verify
+
+check-mod: TIDY_FLAGS := -diff
+check-mod go-mod-tidy: $(ALL_GO_MOD_DIRS:%=tidy/%)
+
+tidy/%:
+	$(GO) -C "$*" mod tidy $(TIDY_FLAGS)
 
 test test-coverage:
 	$(GO) test -race $(TEST_FLAGS) ./...
