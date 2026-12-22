@@ -14,6 +14,26 @@
       "matchManagers": ["gomod"],
       "matchDepTypes": ["indirect"],
       "enabled": true
+    },
+    {
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["go.mod"],
+      "matchDepTypes": ["require", "indirect"],
+      "groupName": "Go SDK dependencies"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/**"],
+      "matchDepTypes": ["action", "workflow"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "matchPackageNames": ["google.golang.org/api", "google.golang.org/grpc", "google.golang.org/protobuf"],
+      "groupName": "google.golang.org"
+    },
+    {
+      "matchPackageNames": ["golang.org/x/**"],
+      "groupName": "golang.org/x"
     }
   ]
 }
