@@ -2,11 +2,12 @@ package protocol
 
 import (
 	"archive/zip"
-	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/addcnos/youdu/v3/internal/crypto"
 )
@@ -22,20 +23,22 @@ const (
 // DecodeFile validates the encrypted metadata and body before the first
 // write. It leaves ownership of the response and destination to the caller.
 func DecodeFile(
-	header http.Header, body io.Reader, dst io.Writer, limit int64, codec *crypto.Codec, kind FileKind,
+	ctx context.Context, header http.Header, body io.Reader, dst io.Writer, limit int64,
+	codec *crypto.Codec, kind FileKind,
 ) (FileInfo, error) {
 	info, err := fileMetadata(header, limit, codec, kind)
 	if err != nil {
 		return FileInfo{}, err
 	}
-	data, err := readEncryptedFile(body, info.Size, codec)
-	if err != nil {
+	var data downloadBuffer
+	defer data.close()
+	if err := data.read(ctx, body, info.Size, codec); err != nil {
 		return FileInfo{}, err
 	}
-	if int64(len(data)) != info.Size {
+	if data.size != info.Size {
 		return FileInfo{}, errors.New("youdu: downloaded file size mismatch")
 	}
-	if err := writeFile(dst, data); err != nil {
+	if err := data.write(dst); err != nil {
 		return FileInfo{}, err
 	}
 	return info, nil
@@ -43,15 +46,16 @@ func DecodeFile(
 
 // DecodeZIP checks the encrypted frame and ZIP directory before writing.
 // Menu exports have no encrypted metadata header or declared plaintext size.
-func DecodeZIP(body io.Reader, dst io.Writer, limit int64, codec *crypto.Codec) error {
-	data, err := readEncryptedFile(body, limit, codec)
-	if err != nil {
+func DecodeZIP(ctx context.Context, body io.Reader, dst io.Writer, limit int64, codec *crypto.Codec) error {
+	var data downloadBuffer
+	defer data.close()
+	if err := data.read(ctx, body, limit, codec); err != nil {
 		return err
 	}
-	if _, err := zip.NewReader(bytes.NewReader(data), int64(len(data))); err != nil {
+	if _, err := zip.NewReader(&data, data.size); err != nil {
 		return err
 	}
-	return writeFile(dst, data)
+	return data.write(dst)
 }
 
 func writeFile(dst io.Writer, data []byte) error {
@@ -70,7 +74,7 @@ func writeFile(dst io.Writer, data []byte) error {
 func fileMetadata(header http.Header, limit int64, codec *crypto.Codec, kind FileKind) (FileInfo, error) {
 	const maxHeaderSize = 64 << 10
 	values := header.Values("Encrypt")
-	if len(values) != 1 || len(values[0]) > maxHeaderSize {
+	if len(values) != 1 || len(values[0]) > maxHeaderSize || strings.ContainsAny(values[0], "\r\n") {
 		return FileInfo{}, errors.New("youdu: invalid file metadata header")
 	}
 	raw, err := codec.Decrypt(values[0])
@@ -85,27 +89,4 @@ func fileMetadata(header http.Header, limit int64, codec *crypto.Codec, kind Fil
 		return FileInfo{}, errors.New("youdu: file limit exceeded")
 	}
 	return info, nil
-}
-
-func readEncryptedFile(body io.Reader, limit int64, codec *crypto.Codec) ([]byte, error) {
-	maxEncoded, err := codec.EncodedLen(limit)
-	if err != nil {
-		return nil, err
-	}
-	data, err := io.ReadAll(io.LimitReader(body, maxEncoded+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > maxEncoded || bytes.ContainsAny(data, "\r\n") {
-		return nil, errors.New("youdu: unexpected encrypted file length")
-	}
-	plain, err := codec.Decrypt(string(data))
-	if err != nil {
-		return nil, err
-	}
-	// Several plaintext lengths can produce the same padded frame size.
-	if int64(len(plain)) > limit {
-		return nil, errors.New("youdu: file limit exceeded")
-	}
-	return plain, nil
 }

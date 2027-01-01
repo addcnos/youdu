@@ -20,13 +20,13 @@ func TestUploadBuffer(t *testing.T) {
 	t.Run("small file", func(t *testing.T) {
 		var u Upload
 		defer u.Close()
-		data := make([]byte, uploadChunk-1)
-		require.NoError(t, u.Prepare(t.Context(), bytes.NewReader(data), -1, uploadChunk))
+		data := make([]byte, fileChunk-1)
+		require.NoError(t, u.Prepare(t.Context(), bytes.NewReader(data), -1, fileChunk))
 		assert.Nil(t, u.temp)
 	})
 	t.Run("encrypted temporary file", func(t *testing.T) {
 		var u Upload
-		data := bytes.Repeat([]byte("private data"), uploadChunk/4)
+		data := bytes.Repeat([]byte("private data"), fileChunk/4)
 		require.NoError(t, u.Prepare(t.Context(), bytes.NewReader(data), -1, int64(len(data))))
 		require.NotNil(t, u.temp)
 		file := u.temp.file
@@ -45,14 +45,14 @@ func TestUploadBuffer(t *testing.T) {
 		require.NoError(t, err)
 		n, err := io.Copy(io.Discard, u.src)
 		require.Error(t, err)
-		assert.EqualValues(t, uploadChunk, n)
+		assert.EqualValues(t, fileChunk, n)
 	})
 	t.Run("final read error", func(t *testing.T) {
 		failure := errors.New("read failed with data")
 		src := uploadReader(func(p []byte) (int, error) { return len(p), failure })
 		var u Upload
 		defer u.Close()
-		err := u.Prepare(t.Context(), src, -1, uploadChunk-1)
+		err := u.Prepare(t.Context(), src, -1, fileChunk-1)
 		require.ErrorIs(t, err, failure)
 	})
 	t.Run("cancel between reads", func(t *testing.T) {
@@ -61,7 +61,7 @@ func TestUploadBuffer(t *testing.T) {
 		var calls int
 		src := uploadReader(func(p []byte) (int, error) {
 			calls++
-			require.LessOrEqual(t, len(p), uploadChunk)
+			require.LessOrEqual(t, len(p), fileChunk)
 			if calls == 2 {
 				cancel()
 			}
@@ -69,7 +69,7 @@ func TestUploadBuffer(t *testing.T) {
 		})
 		var u Upload
 		defer u.Close()
-		require.ErrorIs(t, u.Prepare(ctx, src, -1, 4*uploadChunk), context.Canceled)
+		require.ErrorIs(t, u.Prepare(ctx, src, -1, 4*fileChunk), context.Canceled)
 		assert.Equal(t, 2, calls)
 	})
 }

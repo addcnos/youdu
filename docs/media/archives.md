@@ -38,9 +38,12 @@ func readExport(
 | `WithFileLimit` | Decrypted ZIP before expansion, 32 MiB by default |
 | Third argument to `ReadArchive` | Combined expanded size of `chat.json` and attachments, 64 MiB here. Must be positive. |
 
-Allow extra memory for ciphertext, the ZIP directory and parsed objects.
-To save only the ZIP, pass an open file to `Download` and close it yourself.
-Discard partial output after a writer error.
+`Download` checks the ZIP directory before writing and uses
+[encrypted temporary storage](files.md#limits-and-streams) for ZIPs of
+32 KiB or more. Allow memory for the directory, the example's destination
+buffer and the objects parsed by `ReadArchive`. To save only the ZIP, pass
+an open file to `Download` and close it yourself. Discard partial output
+if the copy fails.
 
 ## Read messages and attachments
 

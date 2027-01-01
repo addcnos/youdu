@@ -110,6 +110,8 @@ func testInvalidCiphertext(t *testing.T, c *Codec) {
 		{"wrong app", seal(t, message(1, "xapp-fake", 3))},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			err := c.DecryptFile(strings.NewReader(tc.ciphertext), 1024, func([]byte) error { return nil })
+			require.Error(t, err)
 			got, err := c.Decrypt(tc.ciphertext)
 			require.Error(t, err)
 			assert.True(t, got == nil, "unexpected plaintext")
