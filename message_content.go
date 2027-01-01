@@ -2,10 +2,11 @@ package youdu
 
 import "slices"
 
-// AppMessage is content accepted by [MessageService.Send]. Build one with
+// AppMessage is content accepted by [MessageService.Send] and [Send]. Build one with
 // [Text], [Image], [File], [Link], [News], [ExternalLinks], [System], [IncomingSMS]
 // or [Mail]. The SDK sets the message type and adds recipients separately.
 type AppMessage interface {
+	SendContent
 	appMessage()
 }
 

@@ -86,14 +86,21 @@ func (s *messageService) Send(ctx context.Context, to Recipient, body AppMessage
 	if err := req.setContent(body); err != nil {
 		return err
 	}
-	if req.ToEmail != "" && req.Mail == nil {
-		return errors.New("youdu: mailbox recipients require a mail notification")
-	}
-	if req.Mail != nil && req.ToDept != "" {
-		return errors.New("youdu: mail requires user or mailbox accounts")
+	if err := to.validateMessageType(req.Mail != nil); err != nil {
+		return err
 	}
 	op := operation{method: http.MethodPost, path: "/cgi/msg/send", accessToken: true}
 	return s.client.do(ctx, op, req, nil, opts...)
+}
+
+func (r Recipient) validateMessageType(mail bool) error {
+	if r.emails != "" && !mail {
+		return errors.New("youdu: mailbox recipients require a mail notification")
+	}
+	if mail && r.departments != "" {
+		return errors.New("youdu: mail requires user or mailbox accounts")
+	}
+	return nil
 }
 
 func (r *appMessageRequest) setContent(body AppMessage) error {

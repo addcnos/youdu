@@ -70,6 +70,15 @@ to := youdu.ToUsers("10001", "10002").WithDepartments(7)
 return client.Messages.Send(ctx, to, youdu.Text("The team meeting starts at 3 PM."))
 ```
 
+To [upload and send an image](docs/messages/send.md#send-an-image-or-file)
+in one call, choose `AsImage()`. Use `AsFile()` to send it as an attachment.
+
+```go
+result, err := youdu.Send(ctx, client, to, youdu.FromFile("chart.png").AsImage())
+```
+
+If the upload succeeds, `result.MediaID` remains available even if sending fails.
+
 In a long-running service, reuse one client per application and set a deadline
 on each request's context. The SDK retries eligible queries at most once.
 It never retries a send. If a send times out, check delivery before resending.

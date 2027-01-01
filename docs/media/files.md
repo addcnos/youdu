@@ -2,8 +2,10 @@
 
 [All guides](../README.md) · [File limits](#limits-and-streams) · [Youdu API](https://youdu.cn/doc#41-151)
 
-Use `client.Media` for attachments. For a ZIP selected through a custom
-menu, see [chat exports](archives.md). User profile pictures have a
+Use `client.Media` to manage uploads separately. To upload and send an
+application message in one call, see [Send an image or file](../messages/send.md#send-an-image-or-file).
+For a ZIP selected through a custom menu, see [chat exports](archives.md).
+User profile pictures have a
 [separate avatar API](../contacts/avatars.md).
 
 ## Upload a file
