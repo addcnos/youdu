@@ -30,15 +30,16 @@ func (s *userService) SetAvatar(ctx context.Context, id string, file UploadFile,
 		return errors.New("youdu: avatar upload requires a user ID and reader")
 	}
 	c := s.client
+	var upload protocol.Upload
+	defer upload.Close()
 	op := operation{
 		method: http.MethodPost, path: "/cgi/avatar/set", accessToken: true,
 		encode: func(req *http.Request, _ any) error {
 			req.URL.RawQuery = url.Values{userIDParam: {id}}.Encode()
-			data, err := protocol.ReadFile(req.Context(), file.Reader, file.Size, c.config.fileLimit)
-			if err != nil {
+			if err := upload.Prepare(req.Context(), file.Reader, file.Size, c.config.fileLimit); err != nil {
 				return err
 			}
-			return protocol.EncodeAvatar(req, c.codec, data)
+			return upload.EncodeAvatar(req, c.codec)
 		},
 	}
 	return c.do(ctx, op, nil, nil, opts...)

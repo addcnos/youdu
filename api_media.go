@@ -29,7 +29,7 @@ type MediaService interface {
 	// Download validates the metadata and the entire file before writing to
 	// dst. The SDK may retry once before writing starts. A writer
 	// failure can leave partial output and is never retried. The caller owns
-	// dst. Like Upload, Download buffers the file up to [WithFileLimit].
+	// dst. Download buffers the file up to [WithFileLimit].
 	Download(ctx context.Context, id string, dst io.Writer, opts ...RequestOption) (*MediaInfo, error)
 }
 
@@ -46,8 +46,9 @@ const (
 )
 
 // UploadFile describes a file read from the current position through EOF.
-// The SDK buffers the file for encryption and never closes Reader. Cancellation
-// is checked between reads and cannot interrupt a blocked Reader.
+// The SDK checks the entire input before sending and uses encrypted temporary
+// storage for large files. It never closes Reader. Cancellation is checked
+// between reads and cannot interrupt a blocked Reader.
 type UploadFile struct {
 	Name   string
 	Reader io.Reader
@@ -133,16 +134,17 @@ func (s *mediaService) Upload(
 		return nil, errors.New("youdu: upload requires a file name and reader")
 	}
 	c := s.client
+	var upload protocol.Upload
+	defer upload.Close()
 	result := MediaInfo{Name: req.File.Name}
 	op := operation{
 		method: http.MethodPost, path: "/cgi/media/upload", accessToken: true,
 		encode: func(r *http.Request, _ any) error {
-			data, err := protocol.ReadFile(r.Context(), req.File.Reader, req.File.Size, c.config.fileLimit)
-			if err != nil {
+			if err := upload.Prepare(r.Context(), req.File.Reader, req.File.Size, c.config.fileLimit); err != nil {
 				return err
 			}
-			result.Size = int64(len(data))
-			return protocol.EncodeUpload(r, c.codec, c.config.buin, c.config.appID, string(req.Type), result.Name, data)
+			result.Size = upload.Size
+			return upload.EncodeMedia(r, c.codec, c.config.buin, c.config.appID, string(req.Type), result.Name)
 		},
 	}
 	fields := protocol.Fields{"mediaId": &result.ID}

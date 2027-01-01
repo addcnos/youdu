@@ -72,8 +72,25 @@ func (c *Codec) EncodedLen(size int64) (int64, error) {
 	if size < 0 || size > MaxMessageSize(c.appID) {
 		return 0, errors.New("youdu: invalid message size")
 	}
-	n := headerSize + int(size) + len(c.appID)
-	return int64(base64.StdEncoding.EncodedLen(n + paddingSize - n%paddingSize)), nil
+	n, padding := c.frameSize(int(size))
+	return int64(base64.StdEncoding.EncodedLen(n + padding)), nil
+}
+
+func (c *Codec) frameSize(size int) (int, int) {
+	n := headerSize + size + len(c.appID)
+	return n, paddingSize - n%paddingSize
+}
+
+func (c *Codec) startFrame(header []byte, size int) (cipher.BlockMode, error) {
+	if _, err := rand.Read(header[:aes.BlockSize]); err != nil {
+		return nil, err
+	}
+	binary.BigEndian.PutUint32(header[aes.BlockSize:headerSize], uint32(size))
+	var iv [aes.BlockSize]byte
+	if _, err := rand.Read(iv[:]); err != nil {
+		return nil, err
+	}
+	return cipher.NewCBCEncrypter(c.block, iv[:]), nil
 }
 
 // Encrypt frames a message as random prefix, byte length, body and app ID.
@@ -84,24 +101,19 @@ func (c *Codec) Encrypt(plain []byte) (string, error) {
 	if int64(len(plain)) > MaxMessageSize(c.appID) {
 		return "", errors.New("youdu: message too large")
 	}
-	size := headerSize + len(plain) + len(c.appID)
-	padding := paddingSize - size%paddingSize
+	size, padding := c.frameSize(len(plain))
 	frame := make([]byte, size+padding)
-	if _, err := rand.Read(frame[:aes.BlockSize]); err != nil {
+	mode, err := c.startFrame(frame, len(plain))
+	if err != nil {
 		return "", err
 	}
-	binary.BigEndian.PutUint32(frame[aes.BlockSize:headerSize], uint32(len(plain)))
 	copy(frame[headerSize:], plain)
 	copy(frame[headerSize+len(plain):], c.appID)
 	for i := size; i < len(frame); i++ {
 		frame[i] = byte(padding)
 	}
 
-	var iv [aes.BlockSize]byte
-	if _, err := rand.Read(iv[:]); err != nil {
-		return "", err
-	}
-	cipher.NewCBCEncrypter(c.block, iv[:]).CryptBlocks(frame, frame)
+	mode.CryptBlocks(frame, frame)
 	return base64.StdEncoding.EncodeToString(frame), nil
 }
 
