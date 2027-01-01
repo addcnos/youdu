@@ -44,7 +44,7 @@ func TestSessionSend(t *testing.T) {
 
 func testSessionPayloads(t *testing.T) {
 	const (
-		text       = "你好 👋\n明天见"
+		text       = "你好 👋\n明天见\ufffd"
 		size int64 = 4294967297
 	)
 	for _, target := range []struct {
@@ -61,7 +61,7 @@ func testSessionPayloads(t *testing.T) {
 				body youdu.SessionMessage
 				want string
 			}{
-				{youdu.Text(text), `{"msgType":"text","text":{"content":"你好 👋\n明天见"}}`},
+				{youdu.Text(text), `{"msgType":"text","text":{"content":"你好 👋\n明天见\ufffd"}}`},
 				{youdu.Image("img-1"), `{"msgType":"image","image":{"media_id":"img-1"}}`},
 				{
 					youdu.SessionFile(sessionFileID, sessionFilename, size),
