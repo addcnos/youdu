@@ -28,3 +28,25 @@ func ExampleUserService_Get() {
 	fmt.Println("sent")
 	// Output: sent
 }
+
+func ExampleUserService_ListAll() {
+	server, aesKey := mockMessageServer()
+	defer server.Close()
+
+	client, err := youdu.NewClient(server.URL, 123, "example", aesKey)
+	if err != nil {
+		panic(err)
+	}
+
+	// Department 9 is a child of department 7.
+	users, err := client.Users.ListAll(context.Background(), 7)
+	if err != nil {
+		panic(err)
+	}
+	for _, user := range users {
+		fmt.Println(user.ID, user.DeptIDs)
+	}
+	// Output:
+	// 10001 [7]
+	// 00002 [9]
+}

@@ -23,7 +23,8 @@ causes an error. See the [local example](../../example_user_test.go).
 | What you need | Method | Result |
 | --- | --- | --- |
 | Account, name, gender and department IDs | `ListSummaries` | `[]*youdu.UserSummary` |
-| Full profiles including contact details and positions | `List` | `[]*youdu.User` |
+| Full profiles of direct members, including contact details and positions | `List` | `[]*youdu.User` |
+| Full profiles for a department [and its subdepartments](#include-subdepartments) | `ListAll` | `[]*youdu.User` |
 
 For a member picker, request summaries.
 
@@ -54,10 +55,32 @@ for _, user := range users {
 }
 ```
 
-Both methods preserve server order and return distinct, non-nil elements.
+All three methods preserve server order and return a separate, non-nil
+pointer for each row, even when an account appears more than once.
 An empty array produces an empty slice. Missing or null lists and invalid
 accounts produce an error. ID 0 selects the root department. Confirm the
-scope of root membership on your server.
+[scope of root membership](../reference/compatibility.md#directory) on your server.
+
+### Include subdepartments
+
+Use `ListAll` to get member profiles for a department and all its descendants through
+[Youdu's directory API](https://youdu.cn/doc#41-111). The server handles
+the tree traversal. For example, if department 9 belongs to department 7,
+the result can include a user whose only department is 9.
+
+```go
+users, err := client.Users.ListAll(ctx, 7)
+if err != nil {
+	return err
+}
+for _, user := range users {
+	fmt.Println(user.ID, user.DeptIDs)
+}
+```
+
+See the [runnable example](../../example_user_test.go). If you provide your
+own `youdu.UserService`, implement `ListAll` and regenerate any mocks when
+upgrading. The method has the same signature as `List`.
 
 ## Create a user
 

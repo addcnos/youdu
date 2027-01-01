@@ -29,6 +29,7 @@ in a separate test environment.
 
 | Feature | SDK behavior and what to verify |
 | --- | --- |
+| [Members including subdepartments](../contacts/users.md#include-subdepartments) | Check that your server and application support `/cgi/dept/user/listall`. Verify the scope of department 0, nested membership and how often a user in multiple departments appears. |
 | [User deletion](../contacts/employment.md#delete-accounts) | v3 sends GET with `userId` and never retries it. Verify removal with a disposable account. |
 | [Custom fields](../contacts/users.md#update-a-profile) | The SDK uses `attrs` from the example. The parameter table says `arrts`. Check persistence and whether explicit empty arrays clear fields. |
 | [Former employees](../contacts/employment.md#search-former-employees) | A successful search may contain no payload. Compare matching and missing accounts before interpreting the JSON. |

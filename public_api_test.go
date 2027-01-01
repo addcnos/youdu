@@ -34,6 +34,7 @@ func TestPublicAPI(t *testing.T) {
 		var _ interface {
 			Get(context.Context, string, ...youdu.RequestOption) (*youdu.User, error)
 			List(context.Context, int, ...youdu.RequestOption) ([]*youdu.User, error)
+			ListAll(context.Context, int, ...youdu.RequestOption) ([]*youdu.User, error)
 			ListSummaries(context.Context, int, ...youdu.RequestOption) ([]*youdu.UserSummary, error)
 		} = client.Users
 		var _ interface {

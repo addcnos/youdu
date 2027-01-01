@@ -61,7 +61,7 @@ type documentedEndpoint struct {
 }
 
 func testDocumentedEndpoints(t *testing.T) {
-	const count = 46
+	const count = 47
 	want := make(map[string]documentedEndpoint)
 	for line := range strings.Lines(migrationFile(t, "internal/testdata/v3-endpoints.txt")) {
 		fields := strings.Fields(line)
