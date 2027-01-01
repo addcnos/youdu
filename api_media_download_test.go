@@ -166,6 +166,7 @@ func testInvalidDownload(t *testing.T) {
 		{"success envelope without file", nil, messageOK, 0},
 		{"missing header", nil, encoded, 0},
 		{"invalid header", []string{"!"}, encoded, 0},
+		{"line break in header", []string{valid[:4] + "\r\n" + valid[4:]}, encoded, 0},
 		{"duplicate header", []string{valid, valid}, encoded, 0},
 		{"missing size", []string{mediaCipher(t, []byte(`{"name":"a"}`))}, encoded, 0},
 		{"empty name", []string{mediaCipher(t, []byte(`{"name":"","size":3}`))}, encoded, 0},

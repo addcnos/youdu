@@ -159,7 +159,7 @@ func (c *Client) decodeDownload(resp *http.Response, out any) error {
 	if !ok {
 		return errors.New("youdu: expected file destination")
 	}
-	info, err := protocol.DecodeFile(resp.Header, resp.Body, file, c.config.fileLimit, c.codec, file.kind)
+	info, err := protocol.DecodeFile(file.ctx, resp.Header, resp.Body, file, c.config.fileLimit, c.codec, file.kind)
 	file.info = info
 	return err
 }

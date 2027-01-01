@@ -29,7 +29,8 @@ type MediaService interface {
 	// Download validates the metadata and the entire file before writing to
 	// dst. The SDK may retry once before writing starts. A writer
 	// failure can leave partial output and is never retried. The caller owns
-	// dst. Download buffers the file up to [WithFileLimit].
+	// dst. [WithFileLimit] bounds the plaintext size. Files of 32 KiB or
+	// more require encrypted temporary storage.
 	Download(ctx context.Context, id string, dst io.Writer, opts ...RequestOption) (*MediaInfo, error)
 }
 

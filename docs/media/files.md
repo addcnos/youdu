@@ -100,14 +100,19 @@ lookup, even with `WithSize`. Youdu requires the byte count at the start of
 the encrypted file. The SDK encrypts and Base64-encodes the request in
 chunks as the HTTP client reads it.
 
-Files under 32 KiB stay in memory. Larger uploads need a writable system
-temporary directory and about one file's worth of free space per upload.
-The SDK encrypts temporary data with a per-upload key kept in memory and
-cleans up on return, including on failure or cancellation. Allow time for
-this extra disk I/O.
+Media, avatar and [menu ZIP](archives.md) downloads decode and decrypt the
+response in chunks. The SDK checks the complete frame and application ID,
+then verifies the declared size for media and avatars or the directory for
+a ZIP. A failed check leaves the destination untouched. After validation,
+the SDK writes in chunks. Discard partial output if a later read, write or
+cancellation interrupts the copy.
 
-Downloads still buffer the entire file for validation. Allow additional
-memory for the encrypted data.
+For uploads and downloads, files under 32 KiB stay in memory. Larger files
+need a writable system temporary directory and about one file's worth of
+free space per concurrent transfer. The SDK encrypts each full 32 KiB
+chunk with a per-transfer key kept in memory. A 32 MiB file uses 32 MiB
+plus 28 KiB of temporary storage. Allow time for the extra disk I/O.
+The SDK cleans up on return, including on failure or cancellation.
 
 The caller closes the reader or writer. Cancellation cannot interrupt a
 blocked read or write unless the underlying stream supports it.

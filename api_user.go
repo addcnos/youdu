@@ -81,8 +81,9 @@ type UserService interface {
 	SetAvatar(ctx context.Context, id string, file UploadFile, opts ...RequestOption) error
 
 	// Avatar downloads the selected size into dst. Both avatar operations
-	// buffer up to [WithFileLimit]. The SDK validates the entire file before
-	// writing. A write failure can leave partial output and is never retried.
+	// respect [WithFileLimit] and use encrypted temporary storage for files
+	// of 32 KiB or more. The SDK validates the entire file before writing.
+	// A write failure can leave partial output and is never retried.
 	// The caller owns dst.
 	Avatar(ctx context.Context, id string, size AvatarSize, dst io.Writer, opts ...RequestOption) error
 }
