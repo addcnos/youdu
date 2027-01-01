@@ -43,7 +43,7 @@ func (s *sessionService) Send(
 	}
 	req := sessionMessageRequest{Sender: sender}
 	if to.multi {
-		if !validMessageField(to.id) {
+		if !validSessionID(to.id) {
 			return errors.New("youdu: invalid session ID")
 		}
 		req.SessionID = to.id

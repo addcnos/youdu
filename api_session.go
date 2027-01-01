@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/addcnos/youdu/v3/internal/protocol"
@@ -12,8 +13,9 @@ import (
 
 // SessionService manages multi-user sessions and sends direct and session
 // messages through [Client.Sessions]. Create, Get and Update return the
-// session reported by Youdu or a nil result on error. Get and Update reject
-// responses with a session ID that differs from the requested ID.
+// session reported by Youdu or a nil result on error. Session IDs in requests
+// and responses must not contain U+FFFD, even when supplied explicitly.
+// Get and Update also reject IDs that differ from the requested ID.
 // Use errors.As to inspect a nonzero Youdu status as an [Error].
 // See https://youdu.cn/doc#41-142.
 type SessionService interface {
@@ -109,7 +111,7 @@ func (s *sessionService) Create(
 }
 
 func (s *sessionService) Get(ctx context.Context, id string, opts ...RequestOption) (*Session, error) {
-	if !validMessageField(id) {
+	if !validSessionID(id) {
 		return nil, errors.New("youdu: invalid session ID")
 	}
 	op := operation{method: http.MethodGet, path: "/cgi/session/get", accessToken: true, replayable: true}
@@ -119,7 +121,7 @@ func (s *sessionService) Get(ctx context.Context, id string, opts ...RequestOpti
 func (s *sessionService) Update(
 	ctx context.Context, req UpdateSessionRequest, opts ...RequestOption,
 ) (*Session, error) {
-	if !validMessageField(req.ID) {
+	if !validSessionID(req.ID) {
 		return nil, errors.New("youdu: invalid session ID")
 	}
 	if !validAccount(req.Operator) {
@@ -136,6 +138,11 @@ func (s *sessionService) Update(
 	}
 	op := operation{method: http.MethodPost, path: "/cgi/session/update", accessToken: true}
 	return s.do(ctx, op, req.ID, req, opts...)
+}
+
+// JSON decoding can replace an unpaired surrogate with U+FFFD.
+func validSessionID(id string) bool {
+	return validMessageField(id) && !strings.ContainsRune(id, utf8.RuneError)
 }
 
 // Check additions and removals together so an account cannot be in both.
@@ -166,7 +173,7 @@ func (s *sessionService) do(
 	if err := s.client.do(ctx, op, in, &fields, opts...); err != nil {
 		return nil, err
 	}
-	if !validMessageField(result.ID) {
+	if !validSessionID(result.ID) {
 		return nil, errors.New("youdu: missing session ID in response")
 	}
 	if expectedID != "" && result.ID != expectedID {

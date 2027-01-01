@@ -67,6 +67,7 @@ func TestSessionLifecycle(t *testing.T) {
 	t.Run("retries", testSessionRetries)
 	t.Run("lost write response", testSessionLostResponse)
 	t.Run("invalid response", testSessionResponse)
+	t.Run("invalid response ID", testInvalidSessionIDResponse)
 }
 
 func testSessionLifecycle(t *testing.T) {
@@ -154,6 +155,7 @@ func testSessionUpdates(t *testing.T) {
 		value  any
 	}{
 		{"rename", youdu.UpdateSessionRequest{Title: new(sessionTitle)}, sessionTitleKey, sessionTitle},
+		{"replacement in title", youdu.UpdateSessionRequest{Title: new("a\ufffdb")}, sessionTitleKey, "a\ufffdb"},
 		{"explicit empty title", youdu.UpdateSessionRequest{Title: new("")}, sessionTitleKey, ""},
 		{"add only", youdu.UpdateSessionRequest{AddMembers: []string{"u4", "u5"}}, "addMember", []string{"u4", "u5"}},
 		{"remove only", youdu.UpdateSessionRequest{RemoveMembers: []string{"u3"}}, "delMember", []string{"u3"}},
@@ -237,6 +239,23 @@ func testInvalidSessions(t *testing.T) {
 			check(t, got, err)
 		})
 	}
+	t.Run("replacement character in session ID", func(t *testing.T) {
+		const id = "s-\ufffd"
+		const want = "youdu: invalid session ID"
+		ctx := t.Context()
+		got, err := client.Sessions.Get(ctx, id)
+		assert.EqualError(t, err, want)
+		assert.Nil(t, got)
+		got, err = client.Sessions.Update(ctx, youdu.UpdateSessionRequest{
+			ID: id, Operator: sessionOwner, Title: new(sessionTitle),
+		})
+		assert.EqualError(t, err, want)
+		assert.Nil(t, got)
+		err = client.Sessions.Send(ctx, sessionOwner, youdu.InSession(id), youdu.Text(greeting))
+		assert.EqualError(t, err, want)
+		assert.Zero(t, provider.lookups.Load())
+		assert.Zero(t, calls.Load())
+	})
 }
 
 func testSessionRetries(t *testing.T) {
@@ -326,6 +345,31 @@ func testSessionResponse(t *testing.T) {
 			})
 			assert.Error(t, err)
 			assert.True(t, got == nil, "unexpected session after update decoding failure")
+		})
+	}
+}
+
+func testInvalidSessionIDResponse(t *testing.T) {
+	for _, tc := range []struct{ name, plain string }{
+		{"unpaired surrogate", `{"sessionId":"s-\ud800"}`},
+		{"replacement character", `{"sessionId":"s-\ufffd"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reply := sessionResult(t, tc.plain)
+			client := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, reply)
+			}), youdu.WithTokenProvider(&messageProvider{}))
+			check := func(got *youdu.Session, err error) {
+				t.Helper()
+				assert.EqualError(t, err, "youdu: missing session ID in response")
+				assert.True(t, got == nil, "unexpected session with invalid ID")
+			}
+			ctx := t.Context()
+			check(client.Sessions.Create(ctx, createSessionRequest()))
+			check(client.Sessions.Get(ctx, sessionID))
+			check(client.Sessions.Update(ctx, youdu.UpdateSessionRequest{
+				ID: sessionID, Operator: sessionOwner, Title: new(sessionTitle),
+			}))
 		})
 	}
 }
