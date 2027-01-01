@@ -42,6 +42,7 @@ func TestMediaUpload(t *testing.T) {
 		}
 	})
 	t.Run("multipart", testMediaMultipart)
+	t.Run("streamed multipart", testStreamedMultipart)
 	t.Run("upload then send", testUploadSessionFile)
 	t.Run("size override", testUploadSizeOverride)
 	t.Run("limits", testMediaLimits)
@@ -109,6 +110,36 @@ func testMediaMultipart(t *testing.T) {
 				assert.Equal(t, &youdu.MediaInfo{ID: mediaID, Name: mediaName, Size: int64(len(data))}, result)
 				assert.False(t, src.closed)
 				assert.EqualValues(t, 1, uploads.Load())
+			})
+		}
+	}
+}
+
+func testStreamedMultipart(t *testing.T) {
+	const chunk = 32 << 10
+	for _, n := range []int{chunk - 1, chunk, chunk + 1, 4*chunk + 17} {
+		data := make([]byte, n)
+		for i := range data {
+			data[i] = byte(i ^ (i >> 8))
+		}
+		for _, size := range []int64{-1, int64(n)} {
+			t.Run(fmt.Sprintf("%d/%d", n, size), func(t *testing.T) {
+				reply := sessionResult(t, mediaResult)
+				client := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					assert.Empty(t, r.TransferEncoding)
+					assert.Positive(t, r.ContentLength)
+					checkMediaParts(t, r, mediaFileField, data)
+					_, _ = io.WriteString(w, reply)
+				}), youdu.WithTokenProvider(&messageProvider{}), youdu.WithFileLimit(int64(n)))
+				src := &mediaReader{Reader: iotest.HalfReader(bytes.NewReader(data))}
+				req := youdu.FileUpload(mediaName, src).WithSize(size)
+				info, err := client.Media.Upload(t.Context(), req, youdu.RequestOptionFunc(func(r *http.Request) error {
+					assert.Nil(t, r.GetBody)
+					return nil
+				}))
+				require.NoError(t, err)
+				assert.Equal(t, &youdu.MediaInfo{ID: mediaID, Name: mediaName, Size: int64(n)}, info)
+				assert.False(t, src.closed)
 			})
 		}
 	}

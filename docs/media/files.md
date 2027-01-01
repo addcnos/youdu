@@ -89,10 +89,23 @@ renaming it over the destination.
 
 ## Limits and streams
 
-The client buffers each upload and download. The default plaintext limit
-is 32 MiB per file. Set `youdu.WithFileLimit(n)` in [NewClient](../client.md)
-to change it. Encryption and Base64 encoding require additional memory.
-The server may impose a separate limit.
+The default plaintext limit is 32 MiB per file. Set `youdu.WithFileLimit(n)`
+in [NewClient](../client.md) to change it. The server may impose a separate
+limit.
+
+Media and avatar uploads read and validate the entire input before token
+lookup, even with `WithSize`. Youdu requires the byte count at the start of
+the encrypted file. The SDK encrypts and Base64-encodes the request in
+chunks as the HTTP client reads it.
+
+Files under 32 KiB stay in memory. Larger uploads need a writable system
+temporary directory and about one file's worth of free space per upload.
+The SDK encrypts temporary data with a per-upload key kept in memory and
+cleans up on return, including on failure or cancellation. Allow time for
+this extra disk I/O.
+
+Downloads still buffer the entire file for validation. Allow additional
+memory for the encrypted data.
 
 The caller closes the reader or writer. Cancellation cannot interrupt a
 blocked read or write unless the underlying stream supports it.

@@ -47,10 +47,11 @@ func TestUserAvatar(t *testing.T) {
 }
 
 func testSetAvatar(t *testing.T) {
-	data := bytes.Repeat([]byte{0, 255, 1, 2}, 8)
+	data := bytes.Repeat([]byte{0, 255, 1, 2}, (16<<10)+1)
+	limit := int64(len(data))
 	codec, err := crypto.New(messageKey(), messageApp)
 	require.NoError(t, err)
-	for _, size := range []int64{-1, mediaLimit} {
+	for _, size := range []int64{-1, limit} {
 		var calls atomic.Int32
 		client := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			calls.Add(1)
@@ -80,7 +81,7 @@ func testSetAvatar(t *testing.T) {
 			assert.NoError(t, err)
 			assert.True(t, bytes.Equal(data, plain))
 			_, _ = io.WriteString(w, messageOK)
-		}), youdu.WithTokenProvider(&messageProvider{}), youdu.WithFileLimit(mediaLimit))
+		}), youdu.WithTokenProvider(&messageProvider{}), youdu.WithFileLimit(limit))
 		src := &mediaReader{Reader: bytes.NewReader(data)}
 		file := youdu.AvatarUpload(src)
 		assert.Equal(t, int64(-1), file.Size)
