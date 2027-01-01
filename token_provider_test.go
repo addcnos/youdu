@@ -52,7 +52,9 @@ func issuedToken(t *testing.T, seq int32) string {
 type tokenTransport func(*http.Request) string
 
 func (f tokenTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	defer r.Body.Close() //nolint:errcheck // In-memory request.
+	if r.Body != nil {
+		defer r.Body.Close() //nolint:errcheck // In-memory request.
+	}
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(f(r)))}, nil
 }
 
@@ -71,6 +73,8 @@ func TestTokenProvider(t *testing.T) {
 	t.Run("late invalidation", testTokenLateResponse)
 	t.Run("cancel waiters", func(t *testing.T) { synctest.Test(t, testTokenCancellation) })
 	t.Run("cancel last waiter", func(t *testing.T) { synctest.Test(t, testTokenAbandoned) })
+	t.Run("continuous waiters", func(t *testing.T) { synctest.Test(t, testTokenContinuousWaiters) })
+	t.Run("late refresh", func(t *testing.T) { synctest.Test(t, testTokenLateRefresh) })
 	t.Run("recovery", testTokenRecovery)
 	t.Run("custom provider", testCustomToken)
 	t.Run("concurrent fetch and short TTL", func(t *testing.T) { synctest.Test(t, testTokenConcurrency) })
@@ -192,6 +196,86 @@ func testTokenAbandoned(t *testing.T) {
 	_, err := c.accessToken(t.Context())
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, fetches.Load())
+}
+
+func testTokenContinuousWaiters(t *testing.T) {
+	var fetches, requests atomic.Int32
+	token := encryptedResult(t, `{"accessToken":"current","expireIn":60}`)
+	user := encryptedResult(t, `{"userId":"alice"}`)
+	c := mockTokenClient(t, func(r *http.Request) string {
+		if strings.HasSuffix(r.URL.Path, "/gettoken") {
+			if fetches.Add(1) == 1 {
+				<-r.Context().Done()
+				return "{}"
+			}
+			return token
+		}
+		requests.Add(1)
+		return user
+	})
+
+	// A new waiter joins before the previous one leaves. The refresh must
+	// still expire at five seconds, even without a gap in traffic.
+	var results [20]error
+	var wg sync.WaitGroup
+	for i := range results {
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			_, results[i] = c.Users.Get(ctx, "alice")
+		})
+		synctest.Wait()
+		time.Sleep(500 * time.Millisecond)
+	}
+	wg.Wait()
+	for _, err := range results[:10] {
+		assert.ErrorIs(t, err, context.DeadlineExceeded)
+	}
+	for _, err := range results[10:] {
+		require.NoError(t, err)
+	}
+	assert.EqualValues(t, 2, fetches.Load())
+	assert.EqualValues(t, 10, requests.Load())
+}
+
+func testTokenLateRefresh(t *testing.T) {
+	var fetches, writes atomic.Int32
+	c := mockTokenClient(t, func(r *http.Request) string {
+		if !strings.HasSuffix(r.URL.Path, "/gettoken") {
+			writes.Add(1)
+			return okStatus
+		}
+		if fetches.Add(1) == 1 {
+			// A custom transport can ignore cancellation and return a valid token late.
+			time.Sleep(6 * time.Second)
+			assert.ErrorIs(t, r.Context().Err(), context.DeadlineExceeded)
+			return encryptedResult(t, `{"accessToken":"old","expireIn":60}`)
+		}
+		return encryptedResult(t, `{"accessToken":"replacement","expireIn":60}`)
+	})
+
+	start := time.Now()
+	done := make(chan error, 2)
+	for range 2 {
+		go func() { done <- c.Messages.Send(t.Context(), ToUser("alice"), Text("hello")) }()
+		synctest.Wait()
+	}
+	for range 2 {
+		assert.ErrorIs(t, <-done, context.DeadlineExceeded)
+	}
+	assert.Equal(t, 5*time.Second, time.Since(start))
+	assert.EqualValues(t, 1, fetches.Load())
+
+	replacement, err := c.accessToken(t.Context())
+	require.NoError(t, err)
+	assert.True(t, replacement == "replacement")
+	time.Sleep(time.Second)
+	synctest.Wait()
+	cached, err := c.accessToken(t.Context())
+	require.NoError(t, err)
+	assert.True(t, cached == replacement)
+	assert.EqualValues(t, 2, fetches.Load())
+	assert.Zero(t, writes.Load())
 }
 
 func testTokenRecovery(t *testing.T) {
