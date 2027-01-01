@@ -52,6 +52,12 @@ a previous value. Setting `Host` changes the HTTP authority while retaining
 the connection address. Changing the host, URL or method disables SDK retries
 for that operation. Use `youdu.RequestOptionFunc` for custom request edits.
 
+The SDK checks built-in request options in order before reading an upload,
+encoding the body or looking up an access token. The first invalid built-in
+option stops the call, even if a custom callback comes first. Otherwise,
+the SDK applies options in order to the prepared request and stops at the
+first error. Retries reuse the edits without running callbacks again.
+
 ## Use your own HTTP client
 
 ```go
