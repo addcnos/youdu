@@ -8,9 +8,13 @@ sent the message or applied the change.
 
 ## Inspect an error
 
-Use `errors.As` for Youdu and HTTP failures. Use `errors.Is` for context
-cancellation and deadlines. A local validation failure or network error may
-have neither a business code nor an HTTP status.
+Use `errors.As` for Youdu and HTTP failures. A local validation failure or
+network error may have neither a business code nor an HTTP status.
+
+Use `errors.Is` for context cancellation and deadlines, even after HTTP 200.
+The SDK preserves read errors while parsing the JSON response and waiting
+for the end of the body. Malformed JSON and extra data after the response
+are protocol errors.
 
 ```go
 func describeFailure(err error) string {
