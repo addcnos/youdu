@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,10 +36,22 @@ func TestEnvelope(t *testing.T) {
 		assert.True(t, result["name"] == "example")
 	})
 
+	t.Run("end of stream", func(t *testing.T) {
+		resp, err := Decode(iotest.DataErrReader(strings.NewReader(`{"errcode":0}` + " \n\t")))
+		require.NoError(t, err)
+		require.NotNil(t, resp.Code)
+		assert.Zero(t, *resp.Code)
+	})
 	t.Run("malformed envelope", func(t *testing.T) {
-		for _, input := range []string{`{"errcode":`, `{"errcode":null}`, `{"errcode":0}{}`} {
+		for _, input := range []string{
+			"", "{", `["private"]`, `{"errcode":`, `{"errcode":null}`, `{"errcode":0`,
+			`{"errmsg":"private`, `{"errcode":0}{}`, `{"errcode":0}private`, `{"errcode":0}"private`,
+		} {
 			_, err := Decode(strings.NewReader(input))
-			assert.Error(t, err)
+			require.Error(t, err)
+			assert.NotErrorIs(t, err, io.EOF)
+			assert.NotErrorIs(t, err, io.ErrUnexpectedEOF)
+			assert.NotContains(t, err.Error(), "private")
 		}
 	})
 	t.Run("invalid decrypted value", func(t *testing.T) {
@@ -51,5 +65,31 @@ func TestEnvelope(t *testing.T) {
 			assert.Error(t, resp.Decrypt(codec, &result))
 			assert.Nil(t, result)
 		}
+	})
+}
+
+func TestDecodeReadError(t *testing.T) {
+	const success = `{"errcode":0}`
+	for _, tc := range []struct {
+		name string
+		body io.Reader
+		want error
+	}{
+		{"before object", iotest.ErrReader(io.ErrUnexpectedEOF), io.ErrUnexpectedEOF},
+		{"after opening brace", iotest.TimeoutReader(strings.NewReader("{")), iotest.ErrTimeout},
+		{"after object", io.MultiReader(strings.NewReader(success),
+			iotest.ErrReader(io.ErrUnexpectedEOF)), io.ErrUnexpectedEOF},
+		{"with final bytes", iotest.DataErrReader(iotest.TimeoutReader(strings.NewReader(success))), iotest.ErrTimeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Decode(tc.body)
+			assert.ErrorIs(t, err, tc.want)
+		})
+	}
+	t.Run("extra object before read error", func(t *testing.T) {
+		body := iotest.DataErrReader(iotest.TimeoutReader(strings.NewReader(success + "{}")))
+		_, err := Decode(body)
+		require.Error(t, err)
+		assert.NotErrorIs(t, err, iotest.ErrTimeout)
 	})
 }

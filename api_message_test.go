@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -63,6 +65,7 @@ func TestSendText(t *testing.T) {
 	t.Run("recipients", testTextRecipients)
 	t.Run("local validation", testInvalidText)
 	t.Run("write failures", testTextFailures)
+	t.Run("interrupted response", testSendReadError)
 	t.Run("long text", func(t *testing.T) {
 		content := strings.Repeat("👋", 601)
 		client := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -276,6 +279,45 @@ func testInvalidText(t *testing.T) {
 			assert.Zero(t, requests.Load())
 			if tc.name == "zero recipient" {
 				t.Logf("error=%T lookups=%d requests=%d", err, provider.lookups.Load(), requests.Load())
+			}
+		})
+	}
+}
+
+func testSendReadError(t *testing.T) {
+	const reply = `{"errcode":0,"errmsg":"private reply"}`
+	for _, tc := range []struct {
+		name, prefix string
+		cause        error
+	}{
+		{"before body", "", context.DeadlineExceeded},
+		{"after opening brace", "{", context.Canceled},
+		{"inside value", `{"errmsg":"private reply`, context.DeadlineExceeded},
+		{"before closing brace", strings.TrimSuffix(reply, "}"), context.Canceled},
+		{"waiting for EOF", reply, context.DeadlineExceeded},
+		{"unconfirmed token rejection", `{"errcode":100002}`, context.Canceled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sends atomic.Int32
+			provider := &messageProvider{}
+			transport := ssoTransport(func(r *http.Request) (*http.Response, error) {
+				sends.Add(1)
+				checkText(t, r, account, "", greeting)
+				assert.NoError(t, r.Body.Close())
+				failure := fmt.Errorf("read %s: %w", r.URL.Query().Get("accessToken"), tc.cause)
+				body := io.MultiReader(strings.NewReader(tc.prefix), iotest.ErrReader(failure))
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+			})
+			client, err := youdu.NewClient("https://example.invalid/proxy", 123, messageApp, messageKey(),
+				youdu.WithTokenProvider(provider), youdu.WithHTTPClient(&http.Client{Transport: transport}),
+				youdu.WithRetryPolicy(func(string, int, int, error) bool { return true }))
+			require.NoError(t, err)
+			err = client.Messages.Send(t.Context(), youdu.ToUser(account), youdu.Text(greeting))
+			assert.ErrorIs(t, err, tc.cause)
+			assert.EqualValues(t, 1, sends.Load())
+			assert.Zero(t, provider.invalidations.Load())
+			for e := err; e != nil; e = errors.Unwrap(e) {
+				checkCredentialLogs(t, e, "private reply", "sample-1")
 			}
 		})
 	}
