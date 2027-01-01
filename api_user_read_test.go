@@ -18,11 +18,12 @@ import (
 )
 
 const (
-	userGetPath    = "/proxy/cgi/user/get"
-	userListPath   = "/proxy/cgi/user/list"
-	userSimplePath = "/proxy/cgi/user/simplelist"
-	userHeader     = "X-Directory-Query"
-	userProfile    = `{"userId":"10001","name":"测试","gender":1,"mobile":"0123","phone":"0001",
+	userGetPath     = "/proxy/cgi/user/get"
+	userListPath    = "/proxy/cgi/user/list"
+	userListAllPath = "/proxy/cgi/dept/user/listall"
+	userSimplePath  = "/proxy/cgi/user/simplelist"
+	userHeader      = "X-Directory-Query"
+	userProfile     = `{"userId":"10001","name":"测试","gender":1,"mobile":"0123","phone":"0001",
 		"email":"member@example.org","dept":[7,9],"deptDetail":[
 		{"deptId":7,"position":"研发","weight":3,"sortId":4},
 		{"deptId":9,"position":"测试","weight":4,"sortId":2}]}`
@@ -35,6 +36,7 @@ func TestUsersRead(t *testing.T) {
 	t.Run("get then send", testUserGetAndSend)
 	t.Run("encoded account", testUserEncodedID)
 	t.Run("list", testUserList)
+	t.Run("list all preserves descendant and repeated accounts", testUserListAll)
 	t.Run("list simple", testUserListSummaries)
 	t.Run("empty department", testEmptyDepartment)
 	t.Run("unknown account", testUnknownUser)
@@ -124,9 +126,9 @@ func testUserEncodedID(t *testing.T) {
 	assert.EqualValues(t, 1, provider.lookups.Load())
 }
 
-func memberClient(t *testing.T, path, member string) *youdu.Client {
+func memberClient(t *testing.T, path string, members ...string) *youdu.Client {
 	t.Helper()
-	result := sessionResult(t, `{"userList":[`+member+","+secondMember+`]}`)
+	result := sessionResult(t, `{"userList":[`+strings.Join(members, ",")+`]}`)
 	provider := &messageProvider{}
 	var requests atomic.Int32
 	c := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -156,7 +158,7 @@ func requireMemberPair[T any](t *testing.T, members []*T) {
 }
 
 func testUserList(t *testing.T) {
-	c := memberClient(t, userListPath, userProfile)
+	c := memberClient(t, userListPath, userProfile, secondMember)
 	users, err := c.Users.List(t.Context(), 7, youdu.WithRequestHeader(userHeader, "members"))
 	require.NoError(t, err)
 	requireMemberPair(t, users)
@@ -164,8 +166,24 @@ func testUserList(t *testing.T) {
 	assert.True(t, users[1].ID == "00002" && users[1].Gender == 0 && users[1].Name == "")
 }
 
+func testUserListAll(t *testing.T) {
+	const child = `{"gid":123,"userId":"00002","name":"子部门成员","dept":[9],
+		"deptDetail":[{"deptId":9,"position":"开发"}]}`
+	c := memberClient(t, userListAllPath, userProfile, child, secondMember)
+	users, err := c.Users.ListAll(t.Context(), 7, youdu.WithRequestHeader(userHeader, "members"))
+	require.NoError(t, err)
+	require.Len(t, users, 3)
+	checkUserDetail(t, users[0])
+	requireMemberPair(t, users[1:])
+	assert.Equal(t, "00002", users[1].ID)
+	assert.Equal(t, []int{9}, users[1].DeptIDs)
+	assert.Equal(t, []youdu.DeptPosition{{DeptID: 9, Position: "开发"}}, users[1].Positions)
+	assert.Equal(t, "00002", users[2].ID)
+	assert.Equal(t, []int{7}, users[2].DeptIDs)
+}
+
 func testUserListSummaries(t *testing.T) {
-	c := memberClient(t, userSimplePath, userBrief)
+	c := memberClient(t, userSimplePath, userBrief, secondMember)
 	users, err := c.Users.ListSummaries(t.Context(), 7, youdu.WithRequestHeader(userHeader, "members"))
 	require.NoError(t, err)
 	requireMemberPair(t, users)
@@ -181,8 +199,11 @@ func testEmptyDepartment(t *testing.T) {
 	c := newMessageClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n := calls.Add(1)
 		path := userListPath
-		if n == 2 {
+		switch n {
+		case 2:
 			path = userSimplePath
+		case 3:
+			path = userListAllPath
 		}
 		checkUserQuery(t, r, path, "deptId", "0", fmt.Sprintf("sample-%d", n))
 		_, _ = io.WriteString(w, reply)
@@ -195,7 +216,11 @@ func testEmptyDepartment(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, simple)
 	assert.Empty(t, simple)
-	assert.EqualValues(t, 2, calls.Load())
+	all, err := c.Users.ListAll(t.Context(), 0)
+	require.NoError(t, err)
+	assert.NotNil(t, all)
+	assert.Empty(t, all)
+	assert.EqualValues(t, 3, calls.Load())
 }
 
 func testUnknownUser(t *testing.T) {
@@ -228,12 +253,17 @@ func testInvalidUserQuery(t *testing.T) {
 	users, err := c.Users.List(t.Context(), -1)
 	require.Error(t, err)
 	assert.Nil(t, users)
+	all, err := c.Users.ListAll(t.Context(), -1)
+	require.Error(t, err)
+	assert.Nil(t, all)
 	simple, err := c.Users.ListSummaries(t.Context(), -1)
 	require.Error(t, err)
 	assert.Nil(t, simple)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err = c.Users.Get(ctx, account)
+	assert.ErrorIs(t, err, context.Canceled)
+	_, err = c.Users.ListAll(ctx, 7)
 	assert.ErrorIs(t, err, context.Canceled)
 	assert.Zero(t, calls.Load())
 	assert.Zero(t, provider.lookups.Load())
@@ -261,6 +291,9 @@ func testInvalidUserResponse(t *testing.T) {
 			users, err := c.Users.List(t.Context(), 7)
 			require.Error(t, err)
 			assert.Nil(t, users)
+			all, err := c.Users.ListAll(t.Context(), 7)
+			require.Error(t, err)
+			assert.Nil(t, all)
 			simple, err := c.Users.ListSummaries(t.Context(), 7)
 			require.Error(t, err)
 			assert.Nil(t, simple)

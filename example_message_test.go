@@ -66,6 +66,10 @@ func mockMessageServer() (*httptest.Server, string) {
 	if err != nil {
 		panic(err)
 	}
+	members, err := codec.Encrypt([]byte(`{"userList":[{"userId":"10001","dept":[7]},{"userId":"00002","dept":[9]}]}`))
+	if err != nil {
+		panic(err)
+	}
 	uploaded, err := codec.Encrypt([]byte(mediaResult))
 	if err != nil {
 		panic(err)
@@ -80,6 +84,13 @@ func mockMessageServer() (*httptest.Server, string) {
 			return
 		}
 		_, _ = fmt.Fprintf(w, `{"errcode":0,"encrypt":%q}`, user)
+	})
+	mux.HandleFunc("GET /cgi/dept/user/listall", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("accessToken") != accessToken || r.URL.Query().Get("deptId") != "7" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"errcode":0,"encrypt":%q}`, members)
 	})
 	mux.HandleFunc("POST /cgi/media/upload", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("accessToken") != accessToken {

@@ -26,9 +26,14 @@ type UserService interface {
 	// response for a different account.
 	Get(ctx context.Context, id string, opts ...RequestOption) (*User, error)
 
-	// List returns full profiles in server order, including contact details
-	// and positions. A department ID of zero selects the root department.
+	// List returns full profiles of direct members in server order.
+	// A department ID of zero selects the root department.
 	List(ctx context.Context, deptID int, opts ...RequestOption) ([]*User, error)
+
+	// ListAll requests full profiles for a department and all its descendants.
+	// It preserves server order and repeated accounts. Zero selects the root.
+	// See https://youdu.cn/doc#41-111.
+	ListAll(ctx context.Context, deptID int, opts ...RequestOption) ([]*User, error)
 
 	// ListSummaries requests only account IDs, names, gender and department IDs.
 	// Like List, it returns an empty slice for an empty userList.
@@ -107,7 +112,8 @@ type DeptPosition struct {
 	SortID   int    `json:"sortId"` // Higher values rank this user first in the department.
 }
 
-// User is a directory profile returned by [UserService.Get] and [UserService.List].
+// User is a directory profile returned by [UserService.Get], [UserService.List]
+// and [UserService.ListAll].
 type User struct {
 	ID        string         `json:"userId"`
 	Name      string         `json:"name"`
@@ -148,6 +154,10 @@ func (s *userService) Get(ctx context.Context, id string, opts ...RequestOption)
 
 func (s *userService) List(ctx context.Context, deptID int, opts ...RequestOption) ([]*User, error) {
 	return listUsers[User](ctx, s.client, "/cgi/user/list", deptID, opts...)
+}
+
+func (s *userService) ListAll(ctx context.Context, deptID int, opts ...RequestOption) ([]*User, error) {
+	return listUsers[User](ctx, s.client, "/cgi/dept/user/listall", deptID, opts...)
 }
 
 func (s *userService) ListSummaries(ctx context.Context, deptID int, opts ...RequestOption) ([]*UserSummary, error) {

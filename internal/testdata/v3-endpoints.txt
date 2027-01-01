@@ -21,6 +21,7 @@ GET /cgi/user/delete Users.Delete TestUserStateDelete
 POST /cgi/user/batchdelete Users.BatchDelete TestUserStateDelete
 GET /cgi/user/get Users.Get TestUsersRead
 GET /cgi/user/list Users.List TestUsersRead
+GET /cgi/dept/user/listall Users.ListAll TestUsersRead
 GET /cgi/user/simplelist Users.ListSummaries TestUsersRead
 POST /cgi/avatar/set Users.SetAvatar TestUserAvatar
 GET /cgi/avatar/get Users.Avatar TestUserAvatar

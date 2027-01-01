@@ -3,7 +3,7 @@
 [All guides](docs/README.md) · [Go reference](https://pkg.go.dev/github.com/addcnos/youdu/v3) · [Server compatibility](docs/reference/compatibility.md) · [Verification](docs/reference/verification.md)
 
 Find an SDK method by HTTP path or follow an example to use it. The tables
-cover **46 distinct outbound paths**. Service names omit the `client.` prefix.
+cover **47 distinct outbound paths**. Service names omit the `client.` prefix.
 The SDK fetches tokens automatically. It chooses [retries](docs/errors.md)
 by operation, including when a write uses GET.
 
@@ -33,7 +33,8 @@ by operation, including when a write uses GET.
 | Method | Path | Example | SDK entry point | Test |
 | --- | --- | --- | --- | --- |
 | GET | `/cgi/user/get` | [Get a profile](docs/contacts/users.md#get-a-user) | `Users.Get` | `TestUsersRead` |
-| GET | `/cgi/user/list` | [List full profiles](docs/contacts/users.md#list-department-members) | `Users.List` | `TestUsersRead` |
+| GET | `/cgi/user/list` | [List direct members](docs/contacts/users.md#list-department-members) | `Users.List` | `TestUsersRead` |
+| GET | `/cgi/dept/user/listall` | [Include subdepartments](docs/contacts/users.md#include-subdepartments) | `Users.ListAll` | `TestUsersRead` |
 | GET | `/cgi/user/simplelist` | [List summaries](docs/contacts/users.md#list-department-members) | `Users.ListSummaries` | `TestUsersRead` |
 | POST | `/cgi/user/create` | [Create a user](docs/contacts/users.md#create-a-user) | `Users.Create` | `TestUsersWrite` |
 | POST | `/cgi/user/update` | [Update a profile](docs/contacts/users.md#update-a-profile) | `Users.Update` | `TestUsersWrite` |
