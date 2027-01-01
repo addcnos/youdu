@@ -23,7 +23,7 @@ type operation struct {
 }
 
 func (c *Client) do(ctx context.Context, op operation, in, out any, opts ...RequestOption) error {
-	req, err := c.buildRequest(ctx, op, in)
+	req, err := c.buildRequest(ctx, op, in, opts...)
 	if err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func (c *Client) do(ctx context.Context, op operation, in, out any, opts ...Requ
 	query := target.RawQuery
 	for _, opt := range opts {
 		if opt == nil {
-			return errors.New("youdu: nil request option")
+			return errNilRequestOption
 		}
 		if err := opt.applyRequest(req); err != nil {
 			return requestError(query, err)
@@ -52,12 +52,15 @@ func (c *Client) do(ctx context.Context, op operation, in, out any, opts ...Requ
 	return requestError(query, c.send(req, op, out))
 }
 
-func (c *Client) buildRequest(ctx context.Context, op operation, in any) (*http.Request, error) {
+func (c *Client) buildRequest(ctx context.Context, op operation, in any, opts ...RequestOption) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, op.method, c.config.baseURL+op.path, nil)
 	if err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := validateRequestOptions(opts); err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", c.config.userAgent)
