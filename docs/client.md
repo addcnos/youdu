@@ -79,7 +79,13 @@ destination. Check your transport's [retry behavior](errors.md#customize-retries
 The first authenticated operation obtains an access token. The SDK reuses it
 until the last 10% of its lifetime, capped at ten minutes before expiry.
 The next authenticated call triggers a refresh. Concurrent requests share
-one refresh. Cancelling a waiting request leaves other callers free to finish.
+one refresh with a five-second deadline measured from its start. A shorter
+HTTP client timeout still applies. Each caller can cancel or time out
+independently. When the last caller leaves, the SDK cancels the refresh.
+
+At the five-second deadline, callers still waiting receive `context.DeadlineExceeded`.
+The SDK discards late results. The next authenticated call starts a new refresh
+without waiting for the previous one to return. The SDK never replays a write.
 
 To share credentials across clients, implement [`youdu.TokenProvider`](../token.go)
 and pass `youdu.WithTokenProvider(provider)` to `NewClient`. This replaces

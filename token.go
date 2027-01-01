@@ -26,8 +26,9 @@ type TokenKey struct {
 
 // TokenProvider supplies application access tokens for [Client].
 // By default, each client caches its own token and shares an in-flight
-// refresh among concurrent callers. Use [WithTokenProvider] to share tokens
-// across clients or obtain them from an external service.
+// refresh among concurrent callers. A built-in refresh lasts at most five
+// seconds. Use [WithTokenProvider] to share tokens across clients or obtain
+// them from an external service.
 //
 // A custom provider replaces both token acquisition and caching. It owns
 // expiration, refresh coordination and invalidation. Both methods must be
@@ -89,12 +90,15 @@ type cachedTokenProvider struct {
 	pending   *tokenRefresh
 }
 
+const tokenRefreshTimeout = 5 * time.Second
+
 type tokenRefresh struct {
-	done    chan struct{}
-	cancel  context.CancelFunc
-	waiters int
-	token   string
-	err     error
+	done     chan struct{}
+	deadline time.Time
+	cancel   context.CancelFunc
+	waiters  int
+	token    string
+	err      error
 }
 
 func (p *cachedTokenProvider) Token(ctx context.Context, key TokenKey) (string, error) {
@@ -102,16 +106,18 @@ func (p *cachedTokenProvider) Token(ctx context.Context, key TokenKey) (string, 
 		return "", errors.New("youdu: unexpected token key")
 	}
 	p.mu.Lock()
-	if p.token != "" && time.Now().Before(p.refreshAt) {
+	now := time.Now()
+	if p.token != "" && now.Before(p.refreshAt) {
 		token := p.token
 		p.mu.Unlock()
 		return token, nil
 	}
 	call := p.pending
-	if call == nil {
-		// The first caller may leave before the other callers are done.
-		refreshCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-		call = &tokenRefresh{done: make(chan struct{}), cancel: cancel}
+	// A new caller can arrive before the expired refresh's timer runs.
+	if call == nil || !now.Before(call.deadline) {
+		deadline := now.Add(tokenRefreshTimeout)
+		refreshCtx, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
+		call = &tokenRefresh{done: make(chan struct{}), deadline: deadline, cancel: cancel}
 		p.pending = call
 		go p.refresh(refreshCtx, call)
 	}
@@ -138,9 +144,24 @@ func (p *cachedTokenProvider) Token(ctx context.Context, key TokenKey) (string, 
 
 func (p *cachedTokenProvider) refresh(ctx context.Context, call *tokenRefresh) {
 	defer call.cancel()
+	// Wake waiters even if a custom transport ignores cancellation.
+	stop := context.AfterFunc(ctx, func() {
+		p.finishRefresh(call, "", time.Time{}, ctx.Err())
+	})
 	value, refreshAt, err := p.client.fetchToken(ctx)
+	// Only one path may publish a result and close call.done.
+	if stop() {
+		p.finishRefresh(call, value, refreshAt, err)
+	}
+}
+
+func (p *cachedTokenProvider) finishRefresh(call *tokenRefresh, value string, refreshAt time.Time, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	// A response can race the deadline before the timer callback starts.
+	if !time.Now().Before(call.deadline) {
+		value, err = "", context.DeadlineExceeded
+	}
 	// An abandoned refresh must not overwrite a newer one.
 	if p.pending == call {
 		p.pending = nil
