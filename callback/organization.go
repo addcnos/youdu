@@ -65,8 +65,9 @@ func ParseJob(ev *Event) (*JobEvent, error) {
 type JobFunc func(context.Context, *JobEvent) (Reply, error)
 
 // NewJobHandler serves directory replacement notifications. Use the signing
-// token configured for the notification URL. Errors, unrelated replies or
-// acknowledgements for a different package return HTTP 500.
+// token configured for the notification URL. Errors follow the same HTTP
+// status rules as [HandlerFunc]. Unrelated replies and acknowledgements
+// for a different package return HTTP 500.
 func NewJobHandler(codec *Codec, receive JobFunc) http.Handler {
 	return endpoint{codec: codec, dispatch: func(ctx context.Context, ev *Event) (Reply, int) {
 		job, err := ParseJob(ev)
@@ -77,7 +78,10 @@ func NewJobHandler(codec *Codec, receive JobFunc) http.Handler {
 			return Reply{}, http.StatusInternalServerError
 		}
 		reply, err := receive(ctx, job)
-		if err != nil || (reply.kind != success && (reply.kind != packageAck || reply.packageID != ev.PackageID)) {
+		if err != nil {
+			return Reply{}, handlerErrorStatus(ctx, err)
+		}
+		if reply.kind != success && (reply.kind != packageAck || reply.packageID != ev.PackageID) {
 			return Reply{}, http.StatusInternalServerError
 		}
 		return reply, http.StatusOK

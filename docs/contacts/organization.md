@@ -90,5 +90,6 @@ for zero. Store the outcome even if the job failed, then acknowledge receipt.
 
 Select **one** reply format for your [server version](../reference/compatibility.md#callbacks).
 `event.Ack()` sends the plain package ID. If the server expects a JSON
-success envelope, return `callback.Success(), nil` instead. Recording failures
-return HTTP 500. An acknowledgment only confirms receipt of the notification.
+success envelope, return `callback.Success(), nil` instead. An acknowledgment
+only confirms receipt of the notification. If recording fails, see the
+[callback HTTP statuses](../callbacks/README.md#troubleshoot-http-responses).

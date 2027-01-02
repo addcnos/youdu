@@ -58,7 +58,12 @@ redeliver an event. Your application owns deduplication.
 | 405 | Callbacks require POST |
 | 413 | The complete JSON envelope exceeds 1 MiB |
 | 500 | Handler or reply failure, or missing codec configuration |
-| 503 | The request context was canceled before dispatch or reply |
+| 503 | The HTTP request was canceled or its deadline expired before dispatch or reply |
+
+For messages, session audits and directory notifications, returning the
+request's `ctx.Err()` directly or wrapped produces HTTP 503. Other errors
+produce HTTP 500, including a child context timing out or being canceled
+while the request is still active.
 
 Authentication failures use [login result codes](../auth/third-party.md#verify-the-decision).
 To try a signed callback locally from the SDK repository, run the

@@ -12,7 +12,8 @@ import (
 
 // HandlerFunc runs synchronously with the HTTP request's context. It must
 // be safe for concurrent calls. Return a valid [Reply] and nil on success.
-// A non-nil error discards any reply and causes an HTTP 500 response.
+// A non-nil error discards any reply. Returning the request's ctx.Err()
+// directly or wrapped results in HTTP 503. Other errors result in HTTP 500.
 type HandlerFunc func(context.Context, *Event) (Reply, error)
 
 // Handler serves callbacks for a single application. Each request is
@@ -86,10 +87,20 @@ func (h *Handler) dispatch(ctx context.Context, ev *Event) (Reply, int) {
 		return Reply{}, http.StatusNotFound
 	}
 	reply, err := fn(ctx, ev)
-	if err != nil || reply.kind == packageAck {
+	if err != nil {
+		return Reply{}, handlerErrorStatus(ctx, err)
+	}
+	if reply.kind == packageAck {
 		return Reply{}, http.StatusInternalServerError
 	}
 	return reply, http.StatusOK
+}
+
+func handlerErrorStatus(ctx context.Context, err error) int {
+	if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
+		return http.StatusServiceUnavailable
+	}
+	return http.StatusInternalServerError
 }
 
 // Every endpoint verifies the envelope before exposing a typed callback.
